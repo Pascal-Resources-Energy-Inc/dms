@@ -21,3 +21,4 @@ Route::get('/regions/{region}/provinces', 'CustomerController@provinces');
 Route::get('/regions/{region}/cities-municipalities', 'CustomerController@regionCities');
 Route::get('/provinces/{province}/cities', 'CustomerController@cities');
 Route::get('/cities/{city}/barangays', 'CustomerController@barangays');
+Route::get('/areas', 'Api\AvailableTargetAreas@areas');
