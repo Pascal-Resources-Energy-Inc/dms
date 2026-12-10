@@ -2,7 +2,7 @@
 
 @section('content')
     <style>
-        /* .dealer-page { max-width: 1600px; margin: 0 auto; padding: 4px 0 24px; } */
+        .dealer-page { min-width: 0; }
         .dealer-head { margin-bottom: 22px; padding: 26px 28px; color: #fff; background: linear-gradient(120deg, #0b3f73 0%, #0f6ba8 58%, #48a6c6 100%); border-radius: 18px; box-shadow: 0 16px 34px rgba(14, 74, 125, .2); }
         .dealer-head h4 { color: #fff; font-size: clamp(1.35rem, 2.5vw, 1.8rem); font-weight: 800; letter-spacing: -.02em; }
         .dealer-head .text-muted { color: rgba(255,255,255,.82) !important; }
@@ -60,6 +60,36 @@
         .dealer-info-item.is-wide { grid-column: 1 / -1; }
         .dealer-info-item span { display: block; margin-bottom: 3px; color: #718096; font-size: .69rem; font-weight: 800; letter-spacing: .04em; text-transform: uppercase; }
         .dealer-info-item strong { color: #334155; font-size: .84rem; overflow-wrap: anywhere; }
+        .dealer-table-tools, .dealer-table-footer { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 14px; padding: 16px 0; }
+        .dealer-table-tools { padding-top: 0; }
+        .dealer-table-footer { border-top: 1px solid #e8eef5; padding-bottom: 0; }
+        .dealer-table-scroll { width: 100%; overflow-x: auto; overscroll-behavior-x: contain; }
+        .dealer-table { width: 100% !important; margin: 0 !important; }
+        .dealer-table thead th { vertical-align: middle; }
+        .dealer-table td:nth-child(5) { white-space: nowrap; font-variant-numeric: tabular-nums; }
+        .dealer-table th:nth-child(6), .dealer-table th:nth-child(7), .dealer-table th:nth-child(8),
+        .dealer-table td:nth-child(6), .dealer-table td:nth-child(7), .dealer-table td:nth-child(8) { text-align: right; white-space: nowrap; font-variant-numeric: tabular-nums; }
+        .dealer-table th:nth-child(11), .dealer-table th:nth-child(12), .dealer-table td:nth-child(11), .dealer-table td:nth-child(12) { text-align: center; }
+        .dealer-table .dealer-metric { min-width: 36px; border-radius: 7px; }
+        .dealer-table .dealer-ref { white-space: nowrap; }
+        .dealer-table-card .dataTables_wrapper .dataTables_length,
+        .dealer-table-card .dataTables_wrapper .dataTables_filter,
+        .dealer-table-card .dataTables_wrapper .dataTables_info,
+        .dealer-table-card .dataTables_wrapper .dataTables_paginate { float: none; width: auto; margin: 0; padding: 0; text-align: left; color: #64748b; font-size: .8rem; }
+        .dealer-table-card .dataTables_length label, .dealer-table-card .dataTables_filter label { display: inline-flex; align-items: center; flex-wrap: nowrap; gap: 9px; margin: 0; font-weight: 500; }
+        .dealer-table-card .dataTables_length select { display: inline-block; width: 72px; min-width: 72px; min-height: 40px; margin: 0; padding: 8px 26px 8px 10px; border: 1px solid #d6e2ee; border-radius: 8px; background-color: #fff; color: #163b59; }
+        .dealer-table-card .dataTables_filter input { display: inline-block; width: 250px; max-width: 100%; min-height: 40px; margin: 0; padding: 9px 12px; border: 1px solid #d6e2ee; border-radius: 8px; background: #fff; color: #163b59; }
+        .dealer-table-card .dataTables_filter input:focus, .dealer-table-card .dataTables_length select:focus { border-color: #4399d1; outline: 3px solid #e8f4ff; }
+        .dealer-table-card .dataTables_paginate .pagination { display: flex; align-items: center; flex-wrap: wrap; justify-content: flex-end; gap: 4px; margin: 0; padding: 0; list-style: none; }
+        .dealer-table-card .dataTables_paginate .paginate_button { display: inline-flex; align-items: center; justify-content: center; min-width: 36px; min-height: 36px; margin: 0 2px; padding: 6px 10px; border: 0 !important; border-radius: 8px; background: #f4f8fc; color: #52657a !important; cursor: pointer; }
+        .dealer-table-card .dataTables_paginate li.paginate_button { margin: 0; padding: 0; background: transparent; }
+        .dealer-table-card .dataTables_paginate .page-link { display: inline-flex; align-items: center; justify-content: center; min-width: 36px; min-height: 36px; padding: 7px 11px; border: 0; border-radius: 8px; background: #f4f8fc; color: #52657a; box-shadow: none; }
+        .dealer-table-card .dataTables_paginate .paginate_button.current,
+        .dealer-table-card .dataTables_paginate .active .page-link { background: #0f6ba8 !important; color: #fff !important; }
+        .dealer-table-card .dataTables_paginate .paginate_button.disabled,
+        .dealer-table-card .dataTables_paginate .disabled .page-link { opacity: .55; cursor: default; }
+        .dealer-table-card .dataTables_paginate .paginate_button:not(.disabled):not(.current):hover,
+        .dealer-table-card .dataTables_paginate .page-link:hover { background: #e8f4ff; color: #0f6ba8 !important; }
         @media (max-width: 767.98px) {
             .dealer-head { padding: 20px; border-radius: 14px; }
             .dealer-actions, .dealer-actions .btn { width: 100%; }
@@ -76,9 +106,14 @@
             .dealer-table tbody td::before { flex: 0 0 40%; color: #718096; font-size: .67rem; font-weight: 800; letter-spacing: .04em; text-align: left; text-transform: uppercase; content: attr(data-label); }
             .dealer-muted { max-width: 55%; white-space: normal; }
             .dealer-action-btn { margin-left: auto; }
-            .dataTables_wrapper .dataTables_filter, .dataTables_wrapper .dataTables_length { float: none; margin: 0 0 12px; text-align: left; }
-            .dataTables_wrapper .dataTables_filter input { width: 100%; margin: 6px 0 0; }
-            .dataTables_wrapper .dataTables_paginate { float: none; margin-top: 12px; text-align: center; }
+            .dealer-table-scroll { overflow: visible; }
+            .dealer-table-tools, .dealer-table-footer { align-items: stretch; flex-direction: column; gap: 12px; }
+            .dealer-table-card .dataTables_filter, .dealer-table-card .dataTables_filter label { display: flex; width: 100%; }
+            .dealer-table-card .dataTables_filter input { flex: 1; min-width: 0; width: auto; }
+            .dealer-table-card .dataTables_paginate .pagination { justify-content: center; }
+            .dealer-table-card .dataTables_info { text-align: center; }
+            .dealer-table td.dataTables_empty { display: block; padding: 24px 8px; text-align: center; }
+            .dealer-table td.dataTables_empty::before { content: none; }
             .dealer-info-hero { align-items: flex-start; flex-direction: column; }
             .dealer-info-grid { grid-template-columns: 1fr; }
             .dealer-info-item.is-wide { grid-column: auto; }
@@ -161,7 +196,7 @@
         </div>
 
         <div class="row g-3 mb-3">
-            <div class="col-sm-6 col-lg-4 col-xl-3">
+            <div class="col-sm-6 col-lg-4">
                 <div class="dealer-stat">
                     <div class="dealer-stat-icon is-total">
                         <i class="ti ti-users"></i>
@@ -173,7 +208,7 @@
                 </div>
             </div>
 
-            <div class="col-sm-6 col-lg-4 col-xl-3">
+            <div class="col-sm-6 col-lg-4">
                 <div class="dealer-stat">
                     <div class="dealer-stat-icon is-active">
                         <i class="ti ti-user-check"></i>
@@ -185,7 +220,7 @@
                 </div>
             </div>
 
-            <div class="col-sm-6 col-lg-4 col-xl-3">
+            <div class="col-sm-6 col-lg-4">
                 <div class="dealer-stat">
                     <div class="dealer-stat-icon is-inactive">
                         <i class="ti ti-user-x"></i>
@@ -227,7 +262,7 @@
                             <strong>No dealers found</strong>
                             <span>Add a dealer to start building this list.</span>
                         </div>
-                        <div class="table-responsive" id="dealerTableWrap" style="display: {{ $dealerServerSide || $totalDealers ? 'block' : 'none' }};">
+                        <div id="dealerTableWrap" style="display: {{ $dealerServerSide || $totalDealers ? 'block' : 'none' }};">
                             <table class="table dealer-table transaction-table" id="dealerTable" style="width:100%">
                                 <thead>
                                     <tr>
@@ -293,9 +328,9 @@
                                         <td data-label="Store name" scope="col">{{ strtoupper($dealer->store_name ?? '-') }}</td>
                                         <td data-label="Store type" scope="col">{{ strtoupper($dealer->store_type ?? '-') }}</td>
                                         <td data-label="Contact number" scope="col">{{ strtoupper($dealer->number ?? '-') }}</td>
-                                        <td data-label="Stock quantity" scope="col"><span class="dealer-metric is-stock">{{ number_format($stockQty) }}</span></td>
-                                        <td data-label="Quantity sold" scope="col"><span class="dealer-metric is-sold">{{ number_format($soldQty) }}</span></td>
-                                        <td data-label="Remaining stock"><span class="dealer-metric {{ $remainingQty < 0 ? 'is-deficit' : 'is-remaining' }}">{{ number_format($remainingQty) }}</span></td>
+                                        <td data-label="Stock quantity" data-order="{{ (float) $stockQty }}"><span class="dealer-metric is-stock">{{ number_format($stockQty) }}</span></td>
+                                        <td data-label="Quantity sold" data-order="{{ (float) $soldQty }}"><span class="dealer-metric is-sold">{{ number_format($soldQty) }}</span></td>
+                                        <td data-label="Remaining stock" data-order="{{ (float) $remainingQty }}"><span class="dealer-metric {{ $remainingQty < 0 ? 'is-deficit' : 'is-remaining' }}">{{ number_format($remainingQty) }}</span></td>
                                         <td data-label="Address" scope="col"><div class="dealer-muted">{{ strtoupper($dealer->address ?? '-') }}</div></td>
                                         <td data-label="Sales territory" scope="col"><div class="dealer-muted">{{ strtoupper($dealer->area ?? '-') }}</div></td>
                                         <td data-label="Status">
@@ -445,6 +480,7 @@
                 const megaDealerTable = $dealerTable.DataTable({
                     processing: true,
                     serverSide: true,
+                    dom: '<"dealer-table-tools"lf>r<"dealer-table-scroll"t><"dealer-table-footer"ip>',
                     ajax: {
                         url: dealerDataUrl,
                         data: function (request) {
@@ -476,7 +512,8 @@
                     },
                     language: {
                         processing: '<span class="spinner-border spinner-border-sm me-2" role="status" aria-hidden="true"></span>Loading Mega Dealers...',
-                        search: 'Search Mega Dealers:',
+                        search: 'Search',
+                        searchPlaceholder: 'Name, reference or territory',
                         lengthMenu: 'Show _MENU_ records',
                         emptyTable: 'No Mega Dealers found.',
                         zeroRecords: 'No matching Mega Dealers found.'
@@ -624,8 +661,14 @@
             const dealerTable = $dealerTable.DataTable({
                 pageLength: 10,
                 autoWidth: false,
+                dom: '<"dealer-table-tools"lf>r<"dealer-table-scroll"t><"dealer-table-footer"ip>',
+                columnDefs: [
+                    {targets: [5, 6, 7], type: 'num'},
+                    {targets: 11, orderable: false, searchable: false}
+                ],
                 language: {
-                    search: 'Search dealers:',
+                    search: 'Search',
+                    searchPlaceholder: 'Name, reference or territory',
                     lengthMenu: 'Show _MENU_ records',
                     emptyTable: 'No dealers found.'
                 }

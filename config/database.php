@@ -56,6 +56,22 @@ return [
             'engine' => null,
         ],
 
+        'regular_crm' => [
+            'driver' => env('REGULAR_CRM_DB_CONNECTION', 'mysql'),
+            'host' => env('REGULAR_CRM_DB_HOST', env('DB_HOST', '127.0.0.1')),
+            'port' => env('REGULAR_CRM_DB_PORT', env('DB_PORT', '3306')),
+            'database' => env('REGULAR_CRM_DB_DATABASE', 'dms_prei'),
+            'username' => env('REGULAR_CRM_DB_USERNAME', env('DB_USERNAME', 'forge')),
+            'password' => env('REGULAR_CRM_DB_PASSWORD', env('DB_PASSWORD', '')),
+            'unix_socket' => env('REGULAR_CRM_DB_SOCKET', env('DB_SOCKET', '')),
+            'charset' => 'utf8mb4',
+            'collation' => 'utf8mb4_unicode_ci',
+            'prefix' => '',
+            'prefix_indexes' => true,
+            'strict' => true,
+            'engine' => null,
+        ],
+
         'second_mysql' => [
             'driver' => env('SECOND_DB_CONNECTION', 'mysql'),
             'host' => env('SECOND_DB_HOST', '127.0.0.1'),

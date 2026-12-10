@@ -2,8 +2,11 @@
 
 @section('css')
 <style>
+    #adpoForm { --adpo-top-offset: 80px; }
+    .adpo-mobile-checkout { display: none; }
     .adpo-topbar { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-bottom: 16px; }
-    .adpo-sheet { background: #fff; border: 1px solid #e7eaf0; border-radius: 8px; overflow: hidden; box-shadow: 0 14px 36px rgba(15, 23, 42, .06); }
+    .adpo-sheet { background: #fff; border: 1px solid #e7eaf0; border-radius: 8px; overflow: visible; box-shadow: 0 14px 36px rgba(15, 23, 42, .06); }
+    @supports (overflow: clip) { .adpo-sheet { overflow: clip; } }
     .adpo-brand { display: flex; align-items: center; justify-content: space-between; gap: 18px; padding: 24px; border-bottom: 1px solid #edf0f5; background: #fcfcfd; }
     .adpo-logo { height: 56px; width: auto; object-fit: contain; }
     .adpo-title { margin: 10px 0 2px; color: #101828; font-size: 24px; font-weight: 800; }
@@ -11,7 +14,7 @@
     .adpo-badge { display: inline-flex; align-items: center; gap: 6px; padding: 7px 11px; border-radius: 999px; background: #fff1f2; color: #be123c; font-size: 12px; font-weight: 800; }
     .adpo-layout { display: grid; grid-template-columns: minmax(0, 1fr) 360px; align-items: start; }
     .adpo-main { min-width: 0; border-right: 1px solid #edf0f5; }
-    .adpo-side { grid-column: 2; width: 100%; position: sticky; top: 84px; align-self: start; padding: 20px; }
+    .adpo-side { grid-column: 2; min-width: 0; width: 100%; align-self: stretch; padding: 20px; background: #fafbfc; }
     .adpo-section { padding: 22px 24px; border-bottom: 1px solid #edf0f5; }
     .adpo-section:last-child { border-bottom: 0; }
     .adpo-section-head { display: flex; align-items: flex-start; justify-content: space-between; gap: 14px; margin-bottom: 16px; }
@@ -49,8 +52,8 @@
     .adpo-bank-panel { margin-top: 12px; padding: 14px; background: linear-gradient(135deg, #f8fafc, #fff); border: 1px solid #dfe4ea; border-radius: 10px; }
     .adpo-bank-panel-head { display: flex; align-items: center; gap: 9px; margin-bottom: 10px; color: #344054; font-size: 12px; font-weight: 800; }
     .adpo-bank-panel-head i { width: 30px; height: 30px; display: inline-flex; align-items: center; justify-content: center; color: #1d4ed8; background: #dbeafe; border-radius: 8px; }
-    .adpo-product-toolbar { display: flex; align-items: flex-end; justify-content: space-between; gap: 16px; margin-bottom: 18px; }
-    .adpo-product-tools { display: grid; grid-template-columns: auto minmax(220px, 1fr) 170px; gap: 8px; max-width: 680px; width: 100%; }
+    .adpo-product-toolbar { display: block; margin-bottom: 18px; }
+    .adpo-product-tools { display: grid; grid-template-columns: auto minmax(0, 1fr) minmax(140px, 170px); gap: 8px; width: 100%; margin-top: 12px; }
     .favorite-filter-btn { display: inline-flex; align-items: center; justify-content: center; gap: 6px; min-height: 34px; padding: 0 11px; border: 1px solid #d9dee8; border-radius: 999px; background: #fff; color: #475467; font-size: 12px; font-weight: 800; white-space: nowrap; }
     .favorite-filter-btn:hover { border-color: #cbd5e1; background: #f8fafc; color: #101828; }
     .favorite-filter-btn.is-active { border-color: #dc2626; background: #fef2f2; color: #b91c1c; box-shadow: inset 0 0 0 1px rgba(220, 38, 38, .08); }
@@ -60,7 +63,7 @@
     .product-search i { position: absolute; left: 11px; top: 50%; color: #98a2b3; transform: translateY(-50%); pointer-events: none; }
     .product-search .form-control { padding-left: 34px; }
     .product-grid { display: block; }
-    .product-list { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 16px; }
+    .product-list { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 220px), 1fr)); gap: 16px; }
     .product-list + .ad-product-collapse { margin-top: 16px; }
     .ad-product-collapse { border: 1px solid #e5e7eb; border-radius: 8px; overflow: hidden; background: #fff; }
     .ad-product-toggle { width: 100%; display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 14px 16px; border: 0; background: #f8fafc; color: #101828; text-align: left; }
@@ -123,10 +126,16 @@
     .size-qty { min-height: 30px; padding: 4px 6px; text-align: center; font-weight: 800; }
     .product-empty-search { display: none; grid-column: 1 / -1; margin: 0; padding: 24px; border: 1px dashed #cbd5e1; border-radius: 8px; background: #f8fafc; color: #667085; text-align: center; }
     .product-empty-search.is-visible { display: block; }
-    .summary-card { width: 100%; border: 1px solid #e6e9ef; border-radius: 8px; padding: 16px; background: #fff; box-shadow: 0 10px 26px rgba(15, 23, 42, .06); }
-    .summary-title { margin: 0 0 14px; color: #101828; font-size: 16px; font-weight: 800; }
+    .summary-card { position: sticky; top: calc(var(--adpo-top-offset) + 16px); display: flex; flex-direction: column; width: 100%; max-height: calc(100vh - var(--adpo-top-offset) - 32px); max-height: calc(100dvh - var(--adpo-top-offset) - 32px); overflow: hidden; border: 1px solid #e6e9ef; border-radius: 8px; padding: 0; background: #fff; box-shadow: 0 10px 26px rgba(15, 23, 42, .06); scroll-margin-top: calc(var(--adpo-top-offset) + 88px); }
+    .summary-heading { flex: 0 0 auto; display: flex; align-items: center; gap: 10px; padding: 18px; border-bottom: 1px solid #edf0f5; }
+    .summary-heading > i { display: grid; place-items: center; width: 36px; height: 36px; flex-shrink: 0; border-radius: 10px; color: #b42318; background: #fff1f2; font-size: 18px; }
+    .summary-title { margin: 0; color: #101828; font-size: 16px; font-weight: 800; }
+    .summary-details { min-height: 0; overflow-y: auto; padding: 4px 18px; overscroll-behavior-y: contain; }
+    .summary-details:focus-visible { outline: 2px solid #dc2626; outline-offset: -2px; }
+    .summary-checkout { flex: 0 0 auto; padding: 0 18px 18px; border-top: 1px solid #edf0f5; background: #fff; }
+    .summary-checkout .btn { min-height: 46px; white-space: normal; }
     .summary-row { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 9px 0; color: #475467; font-size: 13px; border-bottom: 1px solid #f1f3f6; }
-    .summary-row strong { color: #101828; }
+    .summary-row strong { color: #101828; white-space: nowrap; font-variant-numeric: tabular-nums; }
     .voucher-summary-breakdown { margin: -1px 0 0; padding: 10px 11px; border-bottom: 1px solid #f1f3f6; background: #fff7f8; }
     .voucher-summary-breakdown-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-bottom: 7px; color: #9f1239; font-size: 11px; font-weight: 800; text-transform: uppercase; letter-spacing: .04em; }
     .voucher-summary-breakdown-list { display: grid; gap: 5px; }
@@ -143,11 +152,18 @@
     .adpo-loading-title { margin: 0; color: #101828; font-size: 16px; font-weight: 800; }
     .adpo-loading-copy { margin: 6px 0 0; color: #667085; font-size: 13px; line-height: 1.45; }
     @keyframes adpoSpin { to { transform: rotate(360deg); } }
-    @media (max-width: 1200px) {
+    @media (max-width: 1199.98px) {
+        #adpoForm { padding-bottom: calc(88px + env(safe-area-inset-bottom, 0px)); }
         .adpo-layout { grid-template-columns: 1fr; }
         .adpo-main { border-right: 0; }
-        .adpo-side { grid-column: 1; position: static; border-top: 1px solid #edf0f5; }
-        .product-list { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+        .adpo-side { grid-column: 1; border-top: 1px solid #edf0f5; }
+        .summary-card { position: static; max-height: none; overflow: visible; }
+        .summary-details { overflow: visible; }
+        .adpo-mobile-checkout { position: fixed; right: 0; bottom: 0; left: 0; z-index: 40; display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 12px 16px; padding-bottom: max(12px, env(safe-area-inset-bottom)); background: rgba(255,255,255,.97); border-top: 1px solid #e4e7ec; box-shadow: 0 -8px 28px rgba(15,23,42,.10); backdrop-filter: blur(12px); }
+        .adpo-mobile-total { min-width: 0; }
+        .adpo-mobile-total small { display: block; color: #667085; font-size: 11px; font-weight: 700; }
+        .adpo-mobile-total strong { display: block; color: #101828; font-size: 17px; font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
+        .adpo-mobile-checkout .btn { flex-shrink: 0; display: inline-flex; align-items: center; justify-content: center; gap: 8px; min-height: 44px; white-space: nowrap; }
     }
     @media (max-width: 768px) {
         .adpo-info-grid { grid-template-columns: 1fr; }
@@ -169,7 +185,6 @@
     .summary-card { border-radius: 12px; }
     .summary-total { padding: 16px 0 2px; font-size: 19px; }
     .summary-total > span:last-child { color: #b42318; }
-    .adpo-mobile-checkout { display: none; }
 
     @media (min-width: 1400px) {
         .adpo-layout { grid-template-columns: minmax(0, 1fr) 390px; }
@@ -178,9 +193,12 @@
     @media (min-width: 769px) and (max-width: 1199.98px) {
         .adpo-side { padding: 20px 24px 24px; background: #fafbfc; }
         .summary-card { max-width: 720px; margin: 0 auto; }
+        .main-layout .adpo-mobile-checkout { left: var(--sidebar-width, 280px); }
+        .main-layout .sidebar.collapsed ~ .main-content .adpo-mobile-checkout { left: var(--sidebar-collapsed-width, 78px); }
     }
-    @media (max-width: 767.98px) {
-        .adpo-topbar { position: sticky; top: 0; z-index: 30; flex-direction: row; align-items: center; margin: -8px -4px 14px; padding: 10px 12px; background: rgba(255,255,255,.96); border-bottom: 1px solid #e4e7ec; backdrop-filter: blur(12px); }
+    @media (max-width: 768px) {
+        #adpoForm { --adpo-top-offset: 64px; }
+        .adpo-topbar { position: sticky; top: var(--adpo-top-offset); z-index: 30; flex-direction: row; align-items: center; margin: -8px -4px 14px; padding: 10px 12px; background: rgba(255,255,255,.96); border-bottom: 1px solid #e4e7ec; backdrop-filter: blur(12px); }
         .adpo-topbar .btn { min-height: 40px; display: inline-flex; align-items: center; justify-content: center; }
         .adpo-topbar .btn-danger { flex: 1; }
         .adpo-sheet { border-radius: 12px; }
@@ -195,11 +213,7 @@
         .color-variant-grid, .size-variant-grid { grid-template-columns: 1fr; }
         .color-variant, .size-variant { min-height: 46px; }
         .product-search .form-control, #productSort { min-height: 42px; font-size: 16px; }
-        .adpo-side { padding: 16px 18px 94px; }
-        .adpo-mobile-checkout { position: fixed; right: 0; bottom: 0; left: 0; z-index: 40; display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 10px 14px; padding-bottom: max(10px, env(safe-area-inset-bottom)); background: rgba(255,255,255,.96); border-top: 1px solid #e4e7ec; box-shadow: 0 -10px 28px rgba(15,23,42,.10); backdrop-filter: blur(12px); }
-        .adpo-mobile-total small { display: block; color: #667085; font-size: 11px; font-weight: 700; }
-        .adpo-mobile-total strong { display: block; color: #101828; font-size: 17px; }
-        .adpo-mobile-checkout .btn { min-height: 44px; white-space: nowrap; }
+        .adpo-side { padding: 16px 18px; }
     }
     @media (max-width: 575.98px) {
         .product-list { gap: 12px; }
@@ -222,7 +236,10 @@
         .adpo-topbar, .adpo-mobile-checkout, .product-favorite-btn, .product-check, .product-selected-badge, .adpo-loading { display: none !important; }
         .adpo-sheet, .summary-card { border: 0; box-shadow: none; }
         .adpo-layout { display: block; }
-        .adpo-side { position: static; padding: 16px 0 0; }
+        #adpoForm { padding-bottom: 0; }
+        .adpo-side { padding: 16px 0 0; }
+        .summary-card { position: static; max-height: none; overflow: visible; }
+        .summary-details { overflow: visible; }
     }
 </style>
 @endsection
@@ -852,9 +869,13 @@
                 </div>
             </div>
 
-            <aside class="adpo-side">
-                <div class="summary-card">
-                    <h6 class="summary-title">Order Summary</h6>
+            <aside class="adpo-side" aria-labelledby="orderSummaryTitle">
+                <div class="summary-card" id="orderSummary" tabindex="-1">
+                    <div class="summary-heading">
+                        <i class="bi bi-receipt" aria-hidden="true"></i>
+                        <h6 class="summary-title" id="orderSummaryTitle">Order Summary</h6>
+                    </div>
+                    <div class="summary-details" tabindex="0" role="region" aria-label="Order amounts">
                     <div class="summary-row">
                         <span>Selected Products</span>
                         <strong><span id="summarySelected">0</span></strong>
@@ -892,24 +913,27 @@
                         <span>Delivery Fee</span>
                         <strong>PHP <span id="deliveryTotal">0.00</span></strong>
                     </div> --}}
-                    <div class="summary-total">
-                        <span>Total</span>
-                        <span>PHP <span id="grandTotal">0.00</span></span>
                     </div>
-                    <button type="submit" class="btn btn-danger w-100 mt-3">
-                        <i class="bi bi-send"></i> Submit Purchase Order
-                    </button>
+                    <div class="summary-checkout">
+                        <div class="summary-total" aria-live="polite" aria-atomic="true">
+                            <span>Total</span>
+                            <span>PHP <span id="grandTotal">0.00</span></span>
+                        </div>
+                        <button type="submit" class="btn btn-danger w-100 mt-3">
+                            <i class="bi bi-send"></i> Submit Purchase Order
+                        </button>
+                    </div>
                 </div>
             </aside>
         </div>
     </div>
     @include('ad_purchase_orders.partials.tax_signing')
-    <div class="adpo-mobile-checkout">
+    <div class="adpo-mobile-checkout" role="region" aria-label="Order total and review">
         <div class="adpo-mobile-total">
-            <small>Order total</small>
+            <small>Order total · Qty <span id="mobileSummaryQty">0</span></small>
             <strong>PHP <span id="mobileGrandTotal">0.00</span></strong>
         </div>
-        <button type="submit" class="btn btn-danger"><i class="bi bi-send"></i> Submit order</button>
+        <a href="#orderSummary" class="btn btn-danger">Review order <i class="bi bi-arrow-right" aria-hidden="true"></i></a>
     </div>
 </form>
 
@@ -1012,6 +1036,7 @@ document.addEventListener('DOMContentLoaded', function () {
     const withholdingTotalEl = document.getElementById('withholdingTotal');
     const grandTotalEl = document.getElementById('grandTotal');
     const mobileGrandTotalEl = document.getElementById('mobileGrandTotal');
+    const mobileSummaryQtyEl = document.getElementById('mobileSummaryQty');
     const hasWithholdingTax = @json((bool) $requiresTaxSignature);
     const availableVouchersUrl = @json(route('vouchers.available-for-territory'));
     let currentVoucherSubtotal = 0;
@@ -1467,6 +1492,7 @@ document.addEventListener('DOMContentLoaded', function () {
         }
         grandTotalEl.textContent = money(grandTotal);
         if (mobileGrandTotalEl) mobileGrandTotalEl.textContent = money(grandTotal);
+        if (mobileSummaryQtyEl) mobileSummaryQtyEl.textContent = totalQty;
 
         if (useVoucher && voucherCode.selectedOptions.length) {
             scheduleVoucherCheck();

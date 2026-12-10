@@ -22,8 +22,9 @@ class DealerQuantitiesTest extends TestCase
     protected function setUp()
     {
         parent::setUp();
-        config(['audit.enabled' => false, 'database.default' => 'dealer_quantity_test']);
-        foreach (['dealer_quantity_test', 'admin_crms', 'admin_crms2'] as $connection) {
+        config(['audit.enabled' => false, 'database.default' => 'dealer_quantity_test',
+            'app.key' => 'base64:'.base64_encode(str_repeat('d', 32))]);
+        foreach (['dealer_quantity_test', 'regular_crm', 'admin_crms', 'admin_crms2'] as $connection) {
             config(['database.connections.'.$connection => ['driver' => 'sqlite', 'database' => ':memory:', 'prefix' => '']]);
             DB::purge($connection);
             $db = DB::connection($connection);
@@ -173,5 +174,125 @@ class DealerQuantitiesTest extends TestCase
         $this->assertContains('Remaining Stock</th>', $html);
         $this->assertSame(15, substr_count($html, 'data-label="Remaining stock"'));
         $this->assertContains('is-remaining">46</span>', $html);
+        $this->assertContains('data-label="Stock quantity" data-order="60"', $html);
+        $this->assertContains('data-label="Quantity sold" data-order="14"', $html);
+        $this->assertContains('data-label="Remaining stock" data-order="46"', $html);
+        $this->assertContains('<"dealer-table-tools"lf>r<"dealer-table-scroll"t><"dealer-table-footer"ip>', $html);
+        $this->assertContains("{targets: [5, 6, 7], type: 'num'}", $html);
+    }
+
+    public function dealerPortalActors()
+    {
+        return [['Area Distributor', false], ['Provincial Distributor', false],
+            ['Area Distributor', true], ['Provincial Distributor', true]];
+    }
+
+    private function signInPortal($role, $personnel = false)
+    {
+        $this->signInDistributor($role);
+        if ($personnel) {
+            $owner = auth()->user();
+            $staff = (new User(['role' => $role, 'name' => 'QA Personnel']))->forceFill([
+                'id' => 1001, 'is_distributor_personnel' => true, 'assigned_distributor_user_id' => $owner->id,
+                'access_permissions' => json_encode(['dealers' => ['records' => ['view']]]),
+            ]);
+            $staff->setRelation('assignedDistributor', $owner);
+            $this->actingAs($staff);
+        }
+    }
+
+    private function stubPortalLayout()
+    {
+        $this->viewRoot = storage_path('framework/testing/dealer-portal-'.uniqid());
+        File::makeDirectory($this->viewRoot.'/layouts', 0755, true);
+        File::put($this->viewRoot.'/layouts/header.blade.php', '@yield("content") @yield("javascript")');
+        File::put($this->viewRoot.'/new_dealer.blade.php', '');
+        $this->app['view']->getFinder()->prependLocation($this->viewRoot);
+        $this->app['events']->forget('composing: layouts.header');
+    }
+
+    /** @dataProvider dealerPortalActors */
+    public function test_dealer_ads_route_reads_regular_crm_totals_and_keeps_the_distributors_area_scope($role, $personnel)
+    {
+        $this->signInPortal($role, $personnel);
+        $this->stubPortalLayout();
+        DB::table('order_details')->where('dealer_id', 10)->update(['qty' => 9999]);
+        DB::table('transaction_details')->where('dealer_id', 10)->update(['qty' => 8888]);
+        $regular = DB::connection('regular_crm');
+        $regular->table('order_details')->where('dealer_id', 10)->where('status', 'Completed')->whereNull('deleted_at')->update(['qty' => 40]);
+        $regular->table('transaction_details')->where('dealer_id', 10)->where('status', 'Completed')->whereNull('deleted_at')->update(['qty' => 10]);
+
+        $response = $this->get('/dealer-ads')->assertStatus(200);
+        $rows = $response->original->getData()['dealers'];
+        $regularRows = $rows->filter(function ($dealer) { return $dealer instanceof \App\Dealer; });
+        $this->assertCount(3, $regularRows);
+        $this->assertSame(['North'], $rows->pluck('area')->unique()->values()->all());
+        $this->assertFalse($rows->contains('area', 'South'));
+        $this->assertFalse($rows->contains('area', 'Old area'));
+        $row = $regularRows->firstWhere('id', 1);
+        $this->assertSame('regular_crm', $row->getConnectionName());
+        $this->assertEquals(80, $row->stock_qty);
+        $this->assertEquals(12, $row->sold_qty);
+        $this->assertEquals(68, $row->remaining_qty);
+        $response->assertSee('data-label="Remaining stock" data-order="68"');
+        foreach (['admin_crms', 'admin_crms2'] as $source) {
+            $project = $rows->where('source', $source)->firstWhere('id', 1);
+            $this->assertEquals(60, $project->stock_qty);
+            $this->assertEquals(14, $project->sold_qty);
+            $this->assertEquals(46, $project->remaining_qty);
+        }
+    }
+
+    /** @dataProvider distributorRoles */
+    public function test_dealer_ads_regular_totals_update_after_completion_and_exclude_deleted_records($role)
+    {
+        $this->signInDistributor($role);
+        $db = DB::connection('regular_crm');
+        $db->table('order_details')->insert(['id' => 100, 'dealer_id' => 10, 'qty' => 20, 'status' => 'Pending']);
+        $db->table('transaction_details')->insert(['id' => 100, 'dealer_id' => 10, 'qty' => 5, 'status' => 'Pending']);
+        $regularRow = function () {
+            return $this->listing()->getData()['dealers']->first(function ($dealer) {
+                return $dealer instanceof \App\Dealer && (int) $dealer->id === 1;
+            });
+        };
+        $this->assertEquals(46, $regularRow()->remaining_qty);
+        $db->table('order_details')->where('id', 100)->update(['status' => 'Completed']);
+        $db->table('transaction_details')->where('id', 100)->update(['status' => 'Completed']);
+        $row = $regularRow();
+        $this->assertEquals(80, $row->stock_qty);
+        $this->assertEquals(19, $row->sold_qty);
+        $this->assertEquals(61, $row->remaining_qty);
+        $db->table('order_details')->where('id', 100)->update(['status' => 'Cancelled']);
+        $db->table('transaction_details')->where('id', 100)->update(['deleted_at' => '2026-12-09']);
+        $this->assertEquals(46, $regularRow()->remaining_qty);
+    }
+
+    /** @dataProvider distributorRoles */
+    public function test_regular_dealers_without_crm_history_show_zero_in_dealer_ads($role)
+    {
+        $this->signInDistributor($role);
+        DB::connection('regular_crm')->table('order_details')->delete();
+        DB::connection('regular_crm')->table('transaction_details')->delete();
+        $regularRows = $this->listing()->getData()['dealers']->filter(function ($dealer) {
+            return $dealer instanceof \App\Dealer;
+        });
+        $this->assertCount(3, $regularRows);
+        foreach ($regularRows as $row) {
+            $this->assertEquals(0, $row->stock_qty);
+            $this->assertEquals(0, $row->sold_qty);
+            $this->assertEquals(0, $row->remaining_qty);
+        }
+    }
+
+    /** @dataProvider dealerPortalActors */
+    public function test_dealer_ads_without_awarded_areas_never_exposes_another_areas_records($role, $personnel)
+    {
+        $this->signInPortal($role, $personnel);
+        $this->stubPortalLayout();
+        $profile = $role === 'Provincial Distributor' ? auth()->user()->provincialDistributor : auth()->user()->ad;
+        $profile->setRelation('areas', new Collection);
+        $response = $this->get('/dealer-ads')->assertStatus(200);
+        $this->assertCount(0, $response->original->getData()['dealers']);
+        $response->assertSee('No dealers found');
     }
 }
