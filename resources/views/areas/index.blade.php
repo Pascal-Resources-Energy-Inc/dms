@@ -3,96 +3,164 @@
 @section('css')
 <link rel="stylesheet" href="{{ asset('design/vendors/datatables.net-bs4/dataTables.bootstrap4.css') }}">
 <style>
-    .areas-page { display: grid; gap: 16px; }
-    .areas-head { display: flex; align-items: flex-end; justify-content: space-between; gap: 14px; }
-    .areas-title { margin: 0; color: #101828; font-size: 24px; font-weight: 900; }
-    .areas-copy { margin: 4px 0 0; color: #667085; font-size: 13px; }
-    .areas-panel { overflow: hidden; background: #fff; border: 1px solid #e6e9ef; border-radius: 8px; box-shadow: 0 10px 26px rgba(15, 23, 42, .06); }
-    .areas-panel-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 14px; border-bottom: 1px solid #edf0f5; background: #fcfcfd; }
-    .areas-table { margin: 0; }
-    .areas-table th { padding: 12px 14px; color: #667085; font-size: 11px; font-weight: 800; letter-spacing: .04em; text-transform: uppercase; background: #f8fafc; border-bottom: 1px solid #edf0f5; white-space: nowrap; }
-    .areas-table td { padding: 14px; border-color: #f1f3f6; vertical-align: middle; }
-    .area-name { color: #101828; font-weight: 900; }
-    .area-location { display: flex; flex-wrap: wrap; gap: 6px; }
-    .coverage-summary { display: grid; gap: 5px; }
-    .coverage-summary-row { display: flex; flex-wrap: wrap; gap: 5px; padding-bottom: 5px; border-bottom: 1px dashed #eaecf0; }
-    .coverage-summary-row:last-child { padding-bottom: 0; border-bottom: 0; }
-    .location-chip { display: inline-flex; align-items: center; gap: 4px; padding: 4px 7px; color: #344054; font-size: 11px; font-weight: 700; background: #f8fafc; border: 1px solid #eaecf0; border-radius: 5px; }
-    .location-chip i { color: #98a2b3; }
-    .area-badge { display: inline-flex; align-items: center; gap: 5px; padding: 5px 9px; border-radius: 999px; background: #e0f2fe; color: #075985; font-size: 11px; font-weight: 800; white-space: nowrap; }
-    .area-actions { display: flex; justify-content: flex-end; gap: 6px; }
-    .area-icon-btn { width: 34px; height: 34px; display: inline-flex; align-items: center; justify-content: center; padding: 0; }
-    .areas-mobile-list { display: none; }
-    .mobile-area-search { position: relative; margin-bottom: 10px; }
-    .mobile-area-search i { position: absolute; top: 50%; left: 13px; color: #98a2b3; transform: translateY(-50%); }
-    .mobile-area-search input { min-height: 42px; padding-left: 36px; border-color: #d0d5dd; border-radius: 8px; }
-    .mobile-area-card { padding: 14px; background: #fff; border: 1px solid #e4e7ec; border-radius: 10px; box-shadow: 0 4px 12px rgba(16, 24, 40, .05); }
-    .mobile-area-card + .mobile-area-card { margin-top: 10px; }
-    .mobile-area-card-head { display: flex; align-items: flex-start; justify-content: space-between; gap: 12px; margin-bottom: 12px; }
-    .mobile-area-card-title { margin: 0; color: #101828; font-size: 15px; font-weight: 900; }
-    .mobile-area-card-meta { margin-top: 3px; color: #667085; font-size: 11px; }
-    .mobile-coverage-label { margin-bottom: 7px; color: #667085; font-size: 10px; font-weight: 900; letter-spacing: .05em; text-transform: uppercase; }
-    .mobile-empty-state { padding: 24px 14px; color: #667085; text-align: center; background: #fff; border: 1px dashed #d0d5dd; border-radius: 10px; }
-    .areas-panel .dataTables_wrapper { padding: 14px; }
-    .areas-panel .dataTables_filter input,
-    .areas-panel .dataTables_length select { border: 1px solid #d0d5dd; border-radius: 6px; }
-    .areas-panel .dataTables_filter input { min-height: 34px; padding: 5px 9px; }
-    .areas-panel .dataTables_length select { min-height: 32px; padding: 4px 26px 4px 8px; }
-    .areas-panel .dataTables_info { color: #667085; font-size: 13px; }
-    .areas-panel .pagination { margin: 0; }
-    .areas-table tbody tr { transition: background-color .16s ease, box-shadow .16s ease; }
-    .areas-table tbody tr:hover { background: #fcfcfd; }
-    .areas-table td[data-label="Coverage"] { min-width: 360px; }
-    .coverage-summary-row { max-width: 100%; }
-    .areas-panel .dataTables_filter label, .areas-panel .dataTables_length label { color: #475467; font-size: 13px; font-weight: 700; }
-    .areas-panel .dataTables_paginate .paginate_button { border-radius: 6px !important; }
-    .area-modal .modal-dialog { max-width: min(860px, calc(100vw - 3rem)); }
-    .area-modal .modal-dialog.modal-dialog-scrollable { height: min(780px, calc(100dvh - 3.5rem)); }
-    .area-modal .modal-content { display: flex; flex-direction: column; height: 100%; max-height: 100%; overflow: hidden; border: 0; border-radius: 12px; box-shadow: 0 24px 70px rgba(15, 23, 42, .2); }
-    .area-modal .modal-content > form { display: flex; flex: 1 1 auto; flex-direction: column; min-height: 0; overflow: hidden; }
-    .area-modal .modal-header { padding: 20px 22px; background: #f8fafc; border-bottom: 1px solid #e8ecf2; }
-    .area-modal-title { display: flex; align-items: center; gap: 12px; }
-    .area-modal-icon { width: 42px; height: 42px; display: inline-flex; align-items: center; justify-content: center; flex: 0 0 42px; color: #fff; background: #b42318; border-radius: 10px; font-size: 20px; }
-    .area-modal .modal-title { color: #101828; font-size: 18px; font-weight: 900; }
-    .area-modal .modal-body { flex: 1 1 0; min-height: 0; padding: 20px 22px; overflow-y: auto; overscroll-behavior: contain; -webkit-overflow-scrolling: touch; background: #fff; }
-    .area-modal .modal-footer { flex: 0 0 auto; gap: 8px; padding: 14px 22px 20px; background: #fff; border-top: 1px solid #e8ecf2; }
-    .area-modal .form-label { margin-bottom: 6px; color: #344054; font-size: 12px; font-weight: 800; }
-    .area-modal .form-control { min-height: 44px; border-color: #dfe4ea; border-radius: 8px; }
-    .area-modal .form-control:focus { border-color: #b42318; box-shadow: 0 0 0 3px rgba(180, 35, 24, .11); }
-    .coverage-intro { padding: 12px 14px; margin-bottom: 16px; color: #475467; font-size: 13px; background: #f8fafc; border: 1px solid #e4e7ec; border-radius: 8px; }
-    .coverage-entry { position: relative; padding: 14px; margin-bottom: 10px; background: #fff; border: 1px solid #e4e7ec; border-radius: 9px; box-shadow: 0 2px 6px rgba(16, 24, 40, .03); }
-    .coverage-entry-title { display: flex; align-items: center; justify-content: space-between; margin-bottom: 12px; color: #344054; font-size: 12px; font-weight: 900; text-transform: uppercase; letter-spacing: .04em; }
-    .coverage-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
-    .coverage-grid .coverage-wide { grid-column: 1 / -1; }
-    .coverage-grid .form-label { margin-bottom: 6px; color: #344054; font-size: 12px; font-weight: 800; }
-    .remove-coverage { padding: 2px 6px; color: #b42318; font-size: 12px; font-weight: 800; background: transparent; border: 0; }
-    @media (max-width: 768px) { .area-modal .modal-dialog { max-width: none; } .area-modal .modal-dialog.modal-dialog-scrollable { height: calc(100dvh - 24px); margin: 12px auto; } .area-modal .modal-header, .area-modal .modal-body { padding: 16px; } .area-modal .modal-footer { padding: 12px 16px 16px; } }
-    @media (max-width: 575px) { .coverage-grid { grid-template-columns: 1fr; } .coverage-grid .coverage-wide { grid-column: auto; } .area-modal .modal-dialog.modal-dialog-scrollable { height: calc(100dvh - 16px); margin: 8px auto; } .area-modal .modal-footer { display: grid; grid-template-columns: 1fr 1fr; } .area-modal .modal-footer .btn { width: 100%; min-height: 42px; margin: 0; } .area-modal-title { align-items: flex-start; gap: 9px; } .area-modal-icon { width: 36px; height: 36px; flex-basis: 36px; font-size: 17px; } .area-modal .modal-title { font-size: 16px; } .area-modal .modal-header .text-muted { font-size: 11px; line-height: 1.35; } }
-    @media (max-width: 991px) {
-        .areas-panel { overflow-x: auto; }
-        .areas-table { min-width: 850px; }
-        .areas-panel .dataTables_wrapper { min-width: 850px; }
+    .areas-page { display: grid; gap: 20px; min-width: 0; color: #253b53; }
+    .areas-head { display: flex; align-items: center; justify-content: space-between; gap: 16px; }
+    .areas-title { margin: 0; color: #122e49; font-size: clamp(22px, 2vw, 28px); font-weight: 800; letter-spacing: -.02em; }
+    .areas-copy { margin: 5px 0 0; color: #64748b; font-size: 13px; line-height: 1.6; }
+    .areas-head > .btn { display: inline-flex; align-items: center; justify-content: center; gap: 8px; flex-shrink: 0; min-height: 42px; padding: 10px 16px; border-radius: 8px; font-size: 13px; font-weight: 700; }
+    .areas-panel { min-width: 0; overflow: hidden; background: #fff; border: 1px solid #e1e9f0; border-radius: 12px; box-shadow: 0 4px 18px rgba(15, 42, 65, .04); }
+    .areas-panel-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 20px; border-bottom: 1px solid #e8eef4; }
+    .areas-panel-title { margin: 0; color: #193650; font-size: 16px; font-weight: 750; }
+    .areas-panel-head p { margin: 4px 0 0; color: #64748b; font-size: 12px; }
+    .area-badge { display: inline-flex; align-items: center; gap: 6px; padding: 5px 9px; border-radius: 6px; background: #edf6fc; color: #17628f; font-size: 12px; font-weight: 650; white-space: nowrap; }
+    .area-badge.is-unassigned { background: #f2f5f8; color: #68798a; }
+    .areas-table-scroll { width: 100%; overflow-x: auto; }
+    .areas-table { width: 100% !important; table-layout: fixed; margin: 0 !important; }
+    .areas-table th { padding: 13px 20px; color: #61758a; font-size: 10px; font-weight: 750; letter-spacing: .05em; text-transform: uppercase; background: #f6f9fc; border-bottom: 1px solid #e1e9f0 !important; vertical-align: middle; }
+    .areas-table th:nth-child(1) { width: 25%; }
+    .areas-table th:nth-child(2) { width: auto; }
+    .areas-table th:nth-child(3) { width: 140px; }
+    .areas-table th:nth-child(4) { width: 124px; }
+    .areas-table th:nth-child(5) { width: 118px; }
+    .areas-table td { padding: 18px 20px; color: #334b63; font-size: 13px; border-bottom: 1px solid #edf2f6; vertical-align: top; overflow-wrap: anywhere; }
+    .areas-table tbody tr:hover { background: #fcfdff; }
+    .area-name { margin: 0; color: #193b5b; font-size: 13px; font-weight: 750; line-height: 1.6; }
+    .area-meta { display: block; margin-top: 5px; color: #728396; font-size: 12px; line-height: 1.5; }
+    .area-created { white-space: nowrap; font-size: 12px; color: #64748b; }
+    .coverage-cities { color: #344d65; font-weight: 600; line-height: 1.6; }
+    .coverage-details { margin-top: 8px; }
+    .coverage-details > summary { display: inline-flex; align-items: center; gap: 6px; min-height: 30px; padding: 3px 0; color: #0d6aab; font-size: 12px; font-weight: 650; list-style: none; cursor: pointer; }
+    .coverage-details > summary::-webkit-details-marker { display: none; }
+    .coverage-chevron { transition: transform .15s ease; }
+    .coverage-details[open] .coverage-chevron { transform: rotate(180deg); }
+    .coverage-details > summary:hover { color: #084e80; text-decoration: underline; }
+    .coverage-details > summary:focus-visible { outline: 3px solid #bfdef8; outline-offset: 3px; border-radius: 3px; }
+    .coverage-locations { max-height: 280px; max-height: min(280px, 50dvh); overflow-y: auto; overscroll-behavior: contain; margin-top: 8px; padding: 14px; background: #f8fbfd; border: 1px solid #e1eaf2; border-radius: 8px; scrollbar-width: thin; }
+    .coverage-locations:focus-visible { outline: 3px solid #bfdef8; }
+    .coverage-group + .coverage-group { margin-top: 14px; padding-top: 14px; border-top: 1px solid #e1eaf2; }
+    .coverage-group-title { margin: 0; font-size: 12px; color: #234763; font-weight: 750; }
+    .coverage-group .area-meta { margin: 3px 0 9px; font-size: 11px; }
+    .coverage-barangays { display: flex; flex-wrap: wrap; gap: 6px; margin: 0; padding: 0; list-style: none; }
+    .location-chip { max-width: 100%; padding: 4px 7px; color: #456077; font-size: 11px; line-height: 1.4; background: #fff; border: 1px solid #e0e8f0; border-radius: 5px; }
+    .area-actions { display: flex; justify-content: flex-end; flex-wrap: wrap; gap: 6px; }
+    .area-actions form { margin: 0; }
+    .area-icon-btn { width: 36px; height: 36px; display: inline-flex; align-items: center; justify-content: center; padding: 0; border-radius: 8px; }
+    .areas-table-tools, .areas-table-footer { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 14px; padding: 16px 20px; }
+    .areas-table-footer { border-top: 1px solid #e8eef4; }
+    .areas-panel .dataTables_wrapper .dataTables_length, .areas-panel .dataTables_wrapper .dataTables_filter,
+    .areas-panel .dataTables_wrapper .dataTables_info, .areas-panel .dataTables_wrapper .dataTables_paginate { float: none; width: auto; margin: 0; padding: 0; color: #64748b; font-size: 12px; text-align: left; }
+    .areas-panel .dataTables_filter label, .areas-panel .dataTables_length label { display: flex; align-items: center; gap: 8px; margin: 0; font-weight: 500; }
+    .areas-panel .dataTables_filter input, .areas-panel .dataTables_length select { min-height: 40px; margin: 0; padding: 8px 10px; border: 1px solid #cedde9; border-radius: 7px; color: #29465e; background-color: #fff; font-size: 13px; }
+    .areas-panel .dataTables_filter input { width: 260px; max-width: 100%; }
+    .areas-panel .dataTables_length select { width: 76px; padding-right: 24px; }
+    .areas-panel input:focus-visible, .areas-panel select:focus-visible { border-color: #489bd2; outline: 3px solid #e4f2fc; }
+    .areas-panel .dataTables_paginate .pagination { display: flex; flex-wrap: wrap; align-items: center; gap: 4px; margin: 0; padding: 0; list-style: none; }
+    .areas-panel .dataTables_paginate .paginate_button { display: inline-flex; margin: 0; padding: 0; border: 0 !important; background: transparent !important; }
+    .areas-panel .dataTables_paginate .page-link { display: inline-flex; align-items: center; justify-content: center; min-width: 36px; min-height: 36px; padding: 7px 10px; color: #526b82; background: #f4f8fc; border: 0; border-radius: 7px; font-size: 12px; box-shadow: none; }
+    .areas-panel .dataTables_paginate .active .page-link { color: #fff; background: #116da6; }
+    .areas-panel .dataTables_paginate .disabled .page-link { opacity: .5; }
+    .areas-panel .dataTables_paginate .page-link:hover { background: #e5f1fa; color: #0b5c91; }
+    .areas-panel .dataTables_wrapper .dataTables_paginate { display: flex; align-items: center; flex-wrap: wrap; gap: 4px; }
+    .areas-panel .dataTables_paginate > span { display: inline-flex; flex-wrap: wrap; gap: 4px; }
+    .areas-panel .dataTables_paginate a.paginate_button { align-items: center; justify-content: center; min-width: 36px; min-height: 36px; padding: 7px 10px; color: #526b82 !important; background: #f4f8fc !important; border-radius: 7px; font-size: 12px; text-decoration: none; cursor: pointer; }
+    .areas-panel .dataTables_paginate a.paginate_button.current { color: #fff !important; background: #116da6 !important; }
+    .areas-panel .dataTables_paginate a.paginate_button.disabled { opacity: .5; cursor: default; }
+    .areas-panel .dataTables_paginate a.paginate_button:not(.disabled):not(.current):hover { color: #0b5c91 !important; background: #e5f1fa !important; }
+    .areas-panel .dataTables_empty { padding: 40px 20px; color: #728396; text-align: center; }
+    .area-modal { --area-modal-space: 24px; color: #29445d; }
+    .area-modal .modal-dialog.modal-dialog-scrollable { width: calc(100% - var(--area-modal-space) * 2); max-width: 860px; height: min(780px, calc(100vh - var(--area-modal-space) * 2)); height: min(780px, calc(100dvh - var(--area-modal-space) * 2)); margin: var(--area-modal-space) auto; }
+    .area-modal .modal-content { display: flex; flex-direction: column; height: 100%; max-height: 100%; min-width: 0; overflow: hidden; border: 1px solid #dfe8f0; border-radius: 14px; box-shadow: 0 24px 70px rgba(15, 42, 65, .2); }
+    .area-modal .modal-content > form { display: flex; flex: 1 1 auto; flex-direction: column; min-height: 0; min-width: 0; overflow: hidden; }
+    .area-modal .modal-header { flex: 0 0 auto; align-items: flex-start; justify-content: space-between; gap: 16px; padding: 22px 24px; background: #fff; border-bottom: 1px solid #e5edf4; }
+    .area-modal-title { display: flex; align-items: center; gap: 12px; min-width: 0; }
+    .area-modal-icon { width: 42px; height: 42px; display: inline-flex; align-items: center; justify-content: center; flex: 0 0 42px; color: #096aa8; background: #edf6fd; border-radius: 10px; font-size: 20px; }
+    .area-modal .modal-title { margin: 0; color: #153650; font-size: 19px; font-weight: 750; }
+    .area-modal-subtitle { margin: 5px 0 0; color: #6a7e91; font-size: 12px; line-height: 1.5; }
+    .area-modal .modal-header .btn-close { flex: 0 0 auto; width: 36px; height: 36px; margin: 0; padding: 0; border: 1px solid #e0e8f0; border-radius: 8px; background-size: 11px; opacity: .65; }
+    .area-modal .modal-body { flex: 1 1 0; min-height: 0; min-width: 0; padding: 24px; overflow-y: auto; overscroll-behavior: contain; -webkit-overflow-scrolling: touch; background: #fff; scrollbar-gutter: stable; }
+    .area-modal .modal-footer { display: flex; flex: 0 0 auto; justify-content: space-between; gap: 12px; padding: 16px 24px; background: #fff; border-top: 1px solid #e5edf4; }
+    .area-modal .modal-footer > * { margin: 0; }
+    .area-modal-footer-note { color: #728396; font-size: 12px; }
+    .area-modal-actions { display: flex; align-items: center; gap: 8px; }
+    .area-modal .btn { min-height: 40px; padding: 9px 14px; border-radius: 8px; font-size: 12px; font-weight: 650; }
+    .area-modal .btn-light { color: #486278; background: #f4f7fa; border-color: #e0e8f0; }
+    .area-modal .form-label { display: block; margin-bottom: 7px; color: #365269; font-size: 12px; font-weight: 650; }
+    .area-modal .form-control { width: 100%; min-width: 0; height: 44px; padding: 10px 12px; color: #29445d; background-color: #fff; border: 1px solid #cdddea; border-radius: 7px; font-size: 13px; }
+    .area-modal select.form-control { padding-right: 30px; text-overflow: ellipsis; }
+    .area-modal .form-control:disabled { color: #8b9aa8; background-color: #f4f7fa; }
+    .area-modal .form-control:focus { border-color: #489bd0; box-shadow: 0 0 0 3px #e9f4fc; }
+    .area-name-field { margin-bottom: 24px; }
+    .area-field-help { margin: 7px 0 0; color: #728396; font-size: 12px; line-height: 1.5; }
+    .coverage-section-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-bottom: 14px; }
+    .coverage-section-head h6 { display: flex; align-items: center; gap: 8px; margin: 0; color: #26465f; font-size: 14px; font-weight: 700; }
+    .coverage-section-head .add-coverage { flex: 0 0 auto; }
+    .coverage-count { display: inline-flex; align-items: center; justify-content: center; min-width: 24px; height: 24px; padding: 0 6px; color: #176aa4; background: #eaf4fc; border-radius: 6px; font-size: 11px; font-weight: 700; font-variant-numeric: tabular-nums; }
+    .coverage-entries { display: grid; gap: 14px; }
+    .coverage-entry { min-width: 0; padding: 16px; background: #f8fbfd; border: 1px solid #e0e9f1; border-radius: 9px; }
+    .coverage-entry-title { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin-bottom: 14px; color: #416078; font-size: 12px; font-weight: 650; }
+    .coverage-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; }
+    .coverage-grid > div { min-width: 0; }
+    .area-modal .remove-coverage { display: inline-flex; align-items: center; justify-content: center; gap: 5px; min-height: 30px; padding: 4px 8px; color: #b35050; font-size: 11px; font-weight: 600; background: transparent; border: 0; border-radius: 5px; }
+    .area-modal .remove-coverage:hover { color: #ab2929; background: #fff0f0; }
+    .area-modal .remove-coverage:focus-visible { outline: 3px solid #f7dada; }
+    @media (max-width: 767.98px) {
+        .area-modal { --area-modal-space: 12px; }
+        .area-modal .modal-header { padding: 18px; }
+        .area-modal .modal-body { padding: 18px; }
+        .area-modal .modal-footer { padding: 14px 18px; }
+        .area-modal-footer-note { display: none; }
+        .area-modal-actions { width: 100%; justify-content: flex-end; }
     }
-    @media (max-width: 768px) {
-        .areas-head, .areas-panel-head { align-items: stretch; flex-direction: column; }
-        .areas-head > .btn { width: 100%; min-height: 42px; }
-        .areas-panel { overflow: visible; border: 0; background: transparent; box-shadow: none; }
-        .areas-panel-head { padding: 0 0 10px; background: transparent; border: 0; }
-        .areas-panel .dataTables_wrapper { padding: 0; }
-        .areas-panel .dataTables_wrapper { display: none; }
-        .areas-mobile-list { display: block; }
-        .areas-panel .dataTables_wrapper { min-width: 0; }
-        .areas-panel .dataTables_wrapper > .row { display: flex; flex-direction: column; gap: 8px; margin: 0; }
-        .areas-panel .dataTables_wrapper > .row > [class*="col-"] { width: 100%; max-width: 100%; padding: 0; }
-        .areas-panel .dataTables_filter label, .areas-panel .dataTables_length label { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin: 0; }
-        .areas-panel .dataTables_filter input { width: min(100%, 250px); margin-left: 0; }
-        .area-icon-btn { width: 38px; height: 38px; }
+    @media (max-width: 575.98px) {
+        .area-modal { --area-modal-space: 8px; }
+        .area-modal .modal-header, .area-modal .modal-body { padding: 16px; }
+        .area-modal-title { align-items: flex-start; gap: 10px; }
+        .area-modal-icon { width: 36px; height: 36px; flex-basis: 36px; font-size: 18px; }
+        .area-modal .modal-title { font-size: 17px; }
+        .area-modal .modal-header .btn-close { width: 32px; height: 32px; }
+        .area-name-field { margin-bottom: 20px; }
+        .coverage-section-head { align-items: stretch; flex-direction: column; }
+        .coverage-section-head .add-coverage { width: 100%; }
+        .coverage-grid { grid-template-columns: minmax(0, 1fr); gap: 12px; }
+        .coverage-entry { padding: 14px; }
+        .area-modal .modal-footer { padding: 12px 16px max(12px, env(safe-area-inset-bottom)); }
+        .area-modal-actions { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); }
+        .area-modal-actions .btn { width: 100%; min-height: 44px; padding: 10px; }
     }
-    @media (max-width: 420px) {
-        .areas-title { font-size: 21px; }
-        .areas-copy { font-size: 12px; }
-        .mobile-area-card { padding: 12px; }
-        .coverage-summary-row { justify-content: flex-start; }
+    @media (max-height: 500px) and (min-width: 576px) {
+        .area-modal { --area-modal-space: 8px; }
+        .area-modal .modal-header, .area-modal .modal-footer { padding: 12px 18px; }
+        .area-modal .modal-body { padding: 16px 18px; }
+    }
+    @media (max-width: 1199.98px) {
+        .areas-table, .areas-table tbody { display: block; width: 100%; }
+        .areas-table thead { position: absolute; width: 1px; height: 1px; padding: 0; overflow: hidden; clip-path: inset(50%); }
+        .areas-table tbody tr { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px 20px; margin: 0 20px 14px; padding: 18px; border: 1px solid #e1e9f0; border-radius: 9px; }
+        .areas-table td { display: block; width: auto !important; min-width: 0; padding: 0; border: 0; }
+        .areas-table td::before { display: block; margin-bottom: 5px; color: #728396; font-size: 10px; font-weight: 650; letter-spacing: .04em; text-transform: uppercase; content: attr(data-label); }
+        .areas-table td[data-label="Area name"], .areas-table td[data-label="Geographic coverage"], .areas-table td[data-label="Actions"] { grid-column: 1 / -1; }
+        .areas-table td[data-label="Area name"]::before, .areas-table td[data-label="Actions"]::before { display: none; }
+        .area-name { font-size: 15px; }
+        .areas-table td[data-label="Actions"] { border-top: 1px solid #edf2f6; padding-top: 12px; }
+        .area-icon-btn { width: 40px; height: 40px; }
+        .areas-table .dataTables_empty { grid-column: 1 / -1; padding: 20px 0; }
+    }
+    @media (max-width: 575.98px) {
+        .areas-page { gap: 16px; }
+        .areas-head { align-items: stretch; flex-direction: column; gap: 12px; }
+        .areas-panel-head, .areas-table-tools, .areas-table-footer { padding: 16px; }
+        .areas-panel-head { align-items: flex-start; }
+        .areas-panel-head p { max-width: 190px; line-height: 1.5; }
+        .areas-table-tools, .areas-table-footer { align-items: stretch; flex-direction: column; gap: 12px; }
+        .areas-panel .dataTables_filter label { display: grid; grid-template-columns: 1fr; gap: 6px; }
+        .areas-panel .dataTables_filter input { width: 100%; }
+        .areas-panel .dataTables_paginate .pagination { justify-content: center; gap: 3px; }
+        .areas-panel .dataTables_wrapper .dataTables_paginate { justify-content: center; }
+        .areas-panel .dataTables_info { text-align: center; }
+        .areas-panel .dataTables_paginate .page-link { min-width: 32px; padding: 7px 8px; }
+        .areas-panel .dataTables_paginate a.paginate_button { min-width: 32px; padding: 7px 8px; }
+        .areas-table tbody tr { margin: 0 12px 12px; padding: 14px; gap: 14px 10px; }
+        .area-badge { font-size: 11px; }
     }
 </style>
 @endsection
@@ -104,7 +172,7 @@
             <h4 class="areas-title">Areas</h4>
             <p class="areas-copy">Manage service coverage by region, province, city or municipality, and barangay.</p>
         </div>
-        <button class="btn btn-danger btn-sm" type="button" data-bs-toggle="modal" data-bs-target="#areaCreateModal">
+        <button class="btn btn-primary" type="button" data-bs-toggle="modal" data-bs-target="#areaCreateModal">
             <i class="bi bi-plus-lg"></i> Add Area
         </button>
     </div>
@@ -125,58 +193,54 @@
     <div class="areas-panel">
         <div class="areas-panel-head">
             <div>
-                <div class="fw-bold text-dark">Area List</div>
-                <div class="text-muted small">{{ number_format($areas->count()) }} area(s) found</div>
+                <h5 class="areas-panel-title">Area list</h5>
+                <p>Browse service areas and their geographic coverage.</p>
             </div>
+            <span class="area-badge">{{ number_format($areas->count()) }} {{ $areas->count() === 1 ? 'area' : 'areas' }}</span>
         </div>
 
-        <table id="areasTable" class="table areas-table align-middle" style="width:100%">
+        <table id="areasTable" class="table areas-table" aria-label="Service areas" style="width:100%">
             <thead>
                 <tr>
-                    <th>Area Name</th>
-                    <th>Geographic Coverage</th>
-                    <th>Assigned Distributors</th>
-                    <th>Created</th>
-                    <th class="text-end">Actions</th>
+                    <th scope="col">Area Name</th>
+                    <th scope="col">Geographic Coverage</th>
+                    <th scope="col">Distributors</th>
+                    <th scope="col">Created</th>
+                    <th scope="col" class="text-end">Actions</th>
                 </tr>
             </thead>
             <tbody>
                 @foreach($areas as $area)
+                    @php
+                        $coverageSearch = $area->geographicCoverages->map(function ($coverage) {
+                            return implode(' ', [$coverage->region, $coverage->province, $coverage->city_municipality, $coverage->barangay]);
+                        })->implode(' ');
+                    @endphp
                     <tr>
                         <td data-label="Area name">
                             <div class="area-name">{{ $area->name }}</div>
                         </td>
-                        <td data-label="Coverage">
-                            <div class="coverage-summary">
-                                @forelse($area->geographicCoverages as $coverage)
-                                    <div class="coverage-summary-row">
-                                        @foreach(['region' => 'Region', 'province' => 'Province', 'city_municipality' => 'City/Municipality', 'barangay' => 'Barangay'] as $field => $label)
-                                            <span class="location-chip" title="{{ $label }}"><i class="bi bi-geo-alt"></i>{{ $coverage->{$field} }}</span>
-                                        @endforeach
-                                    </div>
-                                @empty
-                                    <span class="text-muted small">Not set</span>
-                                @endforelse
-                            </div>
+                        <td data-label="Geographic coverage" data-search="{{ $coverageSearch }}" data-order="{{ $coverageSearch }}">
+                            @include('areas.partials.coverage', ['area' => $area])
                         </td>
-                        <td data-label="Distributors">
-                            <span class="area-badge">
-                                <i class="bi bi-geo-alt"></i>
+                        <td data-label="Distributors" data-order="{{ $area->assigned_distributors_count ?? 0 }}">
+                            <span class="area-badge {{ empty($area->assigned_distributors_count) ? 'is-unassigned' : '' }}">
+                                <i class="bi bi-people" aria-hidden="true"></i>
                                 {{ number_format($area->assigned_distributors_count ?? 0) }} assigned
                             </span>
                         </td>
-                        <td data-label="Created" class="text-muted small">
-                            {{ $area->created_at ? $area->created_at->format('M d, Y') : 'N/A' }}
+                        <td data-label="Created" data-order="{{ $area->created_at ? $area->created_at->timestamp : 0 }}">
+                            <span class="area-created">{{ $area->created_at ? $area->created_at->format('M d, Y') : 'N/A' }}</span>
                         </td>
                         <td data-label="Actions">
                             <div class="area-actions">
-                                <button type="button" class="btn btn-sm btn-outline-primary area-icon-btn" data-bs-toggle="modal" data-bs-target="#areaEditModal{{ $area->id }}" title="Edit area">
+                                <button type="button" class="btn btn-sm btn-outline-primary area-icon-btn" data-bs-toggle="modal" data-bs-target="#areaEditModal{{ $area->id }}" title="Edit area" aria-label="Edit {{ $area->name }}">
                                     <i class="bi bi-pencil"></i>
                                 </button>
                                 <form action="{{ route('areas.destroy', $area->id) }}" method="POST" onsubmit="return confirm('Delete this area?');">
                                     @csrf
                                     @method('DELETE')
-                                    <button class="btn btn-sm btn-outline-danger area-icon-btn" type="submit" title="Delete area">
+                                    <button class="btn btn-sm btn-outline-danger area-icon-btn" type="submit" title="Delete area" aria-label="Delete {{ $area->name }}">
                                         <i class="bi bi-trash"></i>
                                     </button>
                                 </form>
@@ -187,58 +251,11 @@
             </tbody>
         </table>
 
-        <div id="areasMobileList" class="areas-mobile-list">
-            <div class="mobile-area-search">
-                <i class="bi bi-search"></i>
-                <input id="mobileAreaSearch" type="search" class="form-control" placeholder="Search areas or locations">
-            </div>
-            <div id="mobileAreaCards">
-                @forelse($areas as $area)
-                    @php
-                        $coverageSearch = $area->geographicCoverages->map(function ($coverage) {
-                            return implode(' ', [$coverage->region, $coverage->province, $coverage->city_municipality, $coverage->barangay]);
-                        })->implode(' ');
-                    @endphp
-                    <article class="mobile-area-card" data-search="{{ strtolower($area->name . ' ' . $coverageSearch) }}">
-                        <div class="mobile-area-card-head">
-                            <div>
-                                <h5 class="mobile-area-card-title">{{ $area->name }}</h5>
-                                <div class="mobile-area-card-meta">{{ number_format($area->assigned_distributors_count ?? 0) }} distributor(s) assigned · {{ $area->created_at ? $area->created_at->format('M d, Y') : 'N/A' }}</div>
-                            </div>
-                            <div class="area-actions">
-                                <button type="button" class="btn btn-sm btn-outline-primary area-icon-btn" data-bs-toggle="modal" data-bs-target="#areaEditModal{{ $area->id }}" aria-label="Edit {{ $area->name }}"><i class="bi bi-pencil"></i></button>
-                                <form action="{{ route('areas.destroy', $area->id) }}" method="POST" onsubmit="return confirm('Delete this area?');">
-                                    @csrf
-                                    @method('DELETE')
-                                    <button class="btn btn-sm btn-outline-danger area-icon-btn" type="submit" aria-label="Delete {{ $area->name }}"><i class="bi bi-trash"></i></button>
-                                </form>
-                            </div>
-                        </div>
-                        <div class="mobile-coverage-label">Geographic coverage · {{ $area->geographicCoverages->count() }} location(s)</div>
-                        <div class="coverage-summary">
-                            @forelse($area->geographicCoverages as $coverage)
-                                <div class="coverage-summary-row">
-                                    <span class="location-chip"><i class="bi bi-geo-alt"></i>{{ $coverage->region }}</span>
-                                    <span class="location-chip">{{ $coverage->province }}</span>
-                                    <span class="location-chip">{{ $coverage->city_municipality }}</span>
-                                    <span class="location-chip">{{ $coverage->barangay }}</span>
-                                </div>
-                            @empty
-                                <span class="text-muted small">No coverage location set</span>
-                            @endforelse
-                        </div>
-                    </article>
-                @empty
-                    <div class="mobile-empty-state">No areas found. Add an area to get started.</div>
-                @endforelse
-            </div>
-            <div id="mobileAreaNoResults" class="mobile-empty-state d-none">No areas match your search.</div>
-        </div>
     </div>
 </div>
 
 <div class="modal fade area-modal" id="areaCreateModal" tabindex="-1" aria-labelledby="areaCreateModalLabel" aria-hidden="true">
-    <div class="modal-dialog modal-lg modal-dialog-centered modal-dialog-scrollable modal-fullscreen-sm-down">
+    <div class="modal-dialog modal-lg modal-dialog-centered modal-dialog-scrollable">
         <div class="modal-content">
             <form action="{{ route('areas.store') }}" method="POST">
                 @csrf
@@ -246,33 +263,37 @@
                     <div class="area-modal-title">
                         <span class="area-modal-icon"><i class="bi bi-map"></i></span>
                         <div>
-                            <h5 class="modal-title mb-1" id="areaCreateModalLabel">Add Area</h5>
-                            <div class="text-muted small">Define the area name and geographic locations it covers.</div>
+                            <h5 class="modal-title" id="areaCreateModalLabel">Add Area</h5>
+                            <p class="area-modal-subtitle">Set the area name and the locations it serves.</p>
                         </div>
                     </div>
                     <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
                 </div>
                 <div class="modal-body">
-                    <div class="coverage-wide mb-3"><label class="form-label">Area Name <span class="text-danger">*</span></label><input type="text" name="name" class="form-control" value="{{ old('name') }}" maxlength="255" placeholder="e.g. Davao City North" data-uppercase required></div>
-                    <div class="coverage-intro"><i class="bi bi-info-circle me-1"></i>Add every geographic location covered by this area. You can add as many Region → Province → City/Municipality → Barangay combinations as needed.</div>
+                    <div class="area-name-field">
+                        <label class="form-label" for="areaCreateName">Area Name <span class="text-danger">*</span></label>
+                        <input type="text" id="areaCreateName" name="name" class="form-control" value="{{ old('name') }}" maxlength="255" placeholder="e.g. Davao City North" aria-describedby="areaCreateNameHelp" data-uppercase required>
+                        <p class="area-field-help" id="areaCreateNameHelp">Use a unique name for this service area.</p>
+                    </div>
+                    <div class="coverage-section-head">
+                        <div>
+                            <h6>Geographic coverage <span class="coverage-count">{{ count(old('coverages', [[]])) }}</span></h6>
+                            <p class="area-field-help">Add a location for each barangay this area serves.</p>
+                        </div>
+                        <button type="button" class="btn btn-outline-primary add-coverage" data-target="#coverageEntries"><i class="bi bi-plus-lg" aria-hidden="true"></i> Add location</button>
+                    </div>
                     <div id="coverageEntries" class="coverage-entries" data-prefix="coverages">
                         @foreach(old('coverages', [['region' => '', 'province' => '', 'city_municipality' => '', 'barangay' => '']]) as $index => $entry)
-                            <div class="coverage-entry">
-                                <div class="coverage-entry-title"><span>Coverage area <span class="coverage-number">{{ $index + 1 }}</span></span><button type="button" class="remove-coverage"><i class="bi bi-trash"></i> Remove</button></div>
-                                <div class="coverage-grid">
-                                    <div><label class="form-label">Region <span class="text-danger">*</span></label><select name="coverages[{{ $index }}][region]" class="form-control area-region" data-selected="{{ $entry['region'] ?? '' }}" required><option value="">Loading regions...</option></select></div>
-                                    <div><label class="form-label">Province <span class="text-danger">*</span></label><select name="coverages[{{ $index }}][province]" class="form-control area-province" data-selected="{{ $entry['province'] ?? '' }}" required disabled><option value="">Select region first</option></select></div>
-                                    <div><label class="form-label">City / Municipality <span class="text-danger">*</span></label><select name="coverages[{{ $index }}][city_municipality]" class="form-control area-city" data-selected="{{ $entry['city_municipality'] ?? '' }}" required disabled><option value="">Select province first</option></select></div>
-                                    <div><label class="form-label">Barangay <span class="text-danger">*</span></label><select name="coverages[{{ $index }}][barangay]" class="form-control area-barangay" data-selected="{{ $entry['barangay'] ?? '' }}" required disabled><option value="">Select city first</option></select></div>
-                                </div>
-                            </div>
+                            @include('areas.partials.coverage-entry', ['entry' => $entry, 'index' => $index, 'idPrefix' => 'coverageEntries'])
                         @endforeach
                     </div>
-                    <button type="button" class="btn btn-outline-danger btn-sm add-coverage" data-target="#coverageEntries"><i class="bi bi-plus-lg"></i> Add coverage location</button>
                 </div>
                 <div class="modal-footer">
-                    <button type="button" class="btn btn-light" data-bs-dismiss="modal">Cancel</button>
-                    <button type="submit" class="btn btn-danger">Save Area</button>
+                    <span class="area-modal-footer-note">Fields marked * are required.</span>
+                    <div class="area-modal-actions">
+                        <button type="button" class="btn btn-light" data-bs-dismiss="modal">Cancel</button>
+                        <button type="submit" class="btn btn-primary">Save Area</button>
+                    </div>
                 </div>
             </form>
         </div>
@@ -281,7 +302,7 @@
 
 @foreach($areas as $area)
     <div class="modal fade area-modal" id="areaEditModal{{ $area->id }}" tabindex="-1" aria-labelledby="areaEditModal{{ $area->id }}Label" aria-hidden="true">
-        <div class="modal-dialog modal-lg modal-dialog-centered modal-dialog-scrollable modal-fullscreen-sm-down">
+        <div class="modal-dialog modal-lg modal-dialog-centered modal-dialog-scrollable">
             <div class="modal-content">
                 <form action="{{ route('areas.update', $area->id) }}" method="POST">
                     @csrf
@@ -290,64 +311,68 @@
                         <div class="area-modal-title">
                             <span class="area-modal-icon"><i class="bi bi-map"></i></span>
                             <div>
-                                <h5 class="modal-title mb-1" id="areaEditModal{{ $area->id }}Label">Edit Area</h5>
-                                <div class="text-muted small">Update the area name and geographic locations it covers.</div>
+                                <h5 class="modal-title" id="areaEditModal{{ $area->id }}Label">Edit Area</h5>
+                                <p class="area-modal-subtitle">Update the area name and the locations it serves.</p>
                             </div>
                         </div>
                         <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
                     </div>
                     <div class="modal-body">
-                        <div class="coverage-wide mb-3"><label class="form-label" for="areaEditName{{ $area->id }}">Area Name <span class="text-danger">*</span></label><input type="text" id="areaEditName{{ $area->id }}" name="name" class="form-control" value="{{ old('name', $area->name) }}" maxlength="255" data-uppercase required></div>
-                        <div class="coverage-intro"><i class="bi bi-layers me-1"></i>Manage all geographic locations served by this area.</div>
+                        <div class="area-name-field">
+                            <label class="form-label" for="areaEditName{{ $area->id }}">Area Name <span class="text-danger">*</span></label>
+                            <input type="text" id="areaEditName{{ $area->id }}" name="name" class="form-control" value="{{ old('name', $area->name) }}" maxlength="255" aria-describedby="areaEditNameHelp{{ $area->id }}" data-uppercase required>
+                            <p class="area-field-help" id="areaEditNameHelp{{ $area->id }}">Renaming also updates matching distributor and dealer assignments.</p>
+                        </div>
+                        <div class="coverage-section-head">
+                            <div>
+                                <h6>Geographic coverage <span class="coverage-count">{{ $area->geographicCoverages->count() }}</span></h6>
+                                <p class="area-field-help">Add a location for each barangay this area serves.</p>
+                            </div>
+                            <button type="button" class="btn btn-outline-primary add-coverage" data-target="#editCoverageEntries{{ $area->id }}"><i class="bi bi-plus-lg" aria-hidden="true"></i> Add location</button>
+                        </div>
                         <div id="editCoverageEntries{{ $area->id }}" class="coverage-entries" data-prefix="coverages">
                             @foreach($area->geographicCoverages as $index => $coverage)
-                                <div class="coverage-entry">
-                                    <div class="coverage-entry-title"><span>Coverage location <span class="coverage-number">{{ $index + 1 }}</span></span><button type="button" class="remove-coverage"><i class="bi bi-trash"></i> Remove</button></div>
-                                    <div class="coverage-grid">
-                                        <div><label class="form-label">Region <span class="text-danger">*</span></label><select name="coverages[{{ $index }}][region]" class="form-control area-region" data-selected="{{ $coverage->region }}" required><option value="">Loading regions...</option></select></div>
-                                        <div><label class="form-label">Province <span class="text-danger">*</span></label><select name="coverages[{{ $index }}][province]" class="form-control area-province" data-selected="{{ $coverage->province }}" required disabled><option value="">Select region first</option></select></div>
-                                        <div><label class="form-label">City / Municipality <span class="text-danger">*</span></label><select name="coverages[{{ $index }}][city_municipality]" class="form-control area-city" data-selected="{{ $coverage->city_municipality }}" required disabled><option value="">Select province first</option></select></div>
-                                        <div><label class="form-label">Barangay <span class="text-danger">*</span></label><select name="coverages[{{ $index }}][barangay]" class="form-control area-barangay" data-selected="{{ $coverage->barangay }}" required disabled><option value="">Select city first</option></select></div>
-                                    </div>
-                                </div>
+                                @include('areas.partials.coverage-entry', ['entry' => $coverage, 'index' => $index, 'idPrefix' => 'editCoverageEntries'.$area->id])
                             @endforeach
                         </div>
-                        <button type="button" class="btn btn-outline-primary btn-sm add-coverage" data-target="#editCoverageEntries{{ $area->id }}"><i class="bi bi-plus-lg"></i> Add coverage location</button>
-                        <small class="text-muted d-block mt-3">Renaming an area also updates matching distributor and dealer assignments.</small>
                     </div>
                     <div class="modal-footer">
-                        <button type="button" class="btn btn-light" data-bs-dismiss="modal">Cancel</button>
-                        <button type="submit" class="btn btn-primary">Update Area</button>
+                        <span class="area-modal-footer-note">Fields marked * are required.</span>
+                        <div class="area-modal-actions">
+                            <button type="button" class="btn btn-light" data-bs-dismiss="modal">Cancel</button>
+                            <button type="submit" class="btn btn-primary">Update Area</button>
+                        </div>
                     </div>
                 </form>
             </div>
         </div>
     </div>
 @endforeach
+<template id="areaCoverageEntryTemplate">
+    @include('areas.partials.coverage-entry', ['entry' => [], 'index' => 0, 'idPrefix' => 'newCoverageEntry'])
+</template>
 @endsection
 
 @section('javascript')
 <script>
     $(document).ready(async function () {
-        function coverageEntry(index, prefix) {
-            return '<div class="coverage-entry">'
-                + '<div class="coverage-entry-title"><span>Coverage location <span class="coverage-number"></span></span><button type="button" class="remove-coverage"><i class="bi bi-trash"></i> Remove</button></div>'
-                + '<div class="coverage-grid">'
-                + '<div><label class="form-label">Region <span class="text-danger">*</span></label><select name="' + prefix + '[' + index + '][region]" class="form-control area-region" required><option value="">Loading regions...</option></select></div>'
-                + '<div><label class="form-label">Province <span class="text-danger">*</span></label><select name="' + prefix + '[' + index + '][province]" class="form-control area-province" required disabled><option value="">Select region first</option></select></div>'
-                + '<div><label class="form-label">City / Municipality <span class="text-danger">*</span></label><select name="' + prefix + '[' + index + '][city_municipality]" class="form-control area-city" required disabled><option value="">Select province first</option></select></div>'
-                + '<div><label class="form-label">Barangay <span class="text-danger">*</span></label><select name="' + prefix + '[' + index + '][barangay]" class="form-control area-barangay" required disabled><option value="">Select city first</option></select></div>'
-                + '</div></div>';
+        function coverageEntry() {
+            return document.getElementById('areaCoverageEntryTemplate').innerHTML;
         }
 
         function numberCoverageEntries($container) {
             var prefix = $container.data('prefix');
             $container.find('.coverage-entry').each(function (index) {
+                $(this).attr('aria-label', 'Coverage location ' + (index + 1));
                 $(this).find('.coverage-number').text(index + 1);
+                $(this).find('.remove-coverage').attr('aria-label', 'Remove location ' + (index + 1));
                 $(this).find('select').each(function () {
                     this.name = this.name.replace(/^[^\[]+\[\d+\]/, prefix + '[' + index + ']');
+                    this.id = $container.attr('id') + '-' + index + '-' + this.name.match(/\[([^\]]+)\]$/)[1];
+                    $(this).siblings('label').attr('for', this.id);
                 });
             });
+            $container.closest('.area-modal').find('.coverage-count').text($container.find('.coverage-entry').length);
         }
 
         function normaliseLocation(value) {
@@ -463,16 +488,18 @@
                 $modal.data('locationLoaded', true);
                 var $container = $modal.find('.coverage-entries');
                 if (!$container.find('.coverage-entry').length) {
-                    $container.append(coverageEntry(0, $container.data('prefix')));
+                    $container.append(coverageEntry());
                 }
+                numberCoverageEntries($container);
                 $modal.find('.coverage-entry').each(function () { initialiseCoverageEntry($(this)); });
             }
         });
+        $('.coverage-entries').each(function () { numberCoverageEntries($(this)); });
         $('#coverageEntries .coverage-entry').each(function () { initialiseCoverageEntry($(this)); });
 
         $('.add-coverage').on('click', function () {
             var $container = $($(this).data('target'));
-            $container.append(coverageEntry($container.find('.coverage-entry').length, $container.data('prefix')));
+            $container.append(coverageEntry());
             numberCoverageEntries($container);
             var $entry = $container.find('.coverage-entry:last');
             initialiseCoverageEntry($entry);
@@ -484,6 +511,7 @@
             var entries = $container.find('.coverage-entry');
             if (entries.length === 1) {
                 entries.find('select').val('');
+                resetAfterRegion(entries.first());
                 return;
             }
             $(this).closest('.coverage-entry').remove();
@@ -493,17 +521,6 @@
         @if($errors->any())
             new bootstrap.Modal(document.getElementById('areaCreateModal')).show();
         @endif
-
-        $('#mobileAreaSearch').on('input', function () {
-            var query = String($(this).val() || '').toLowerCase().trim();
-            var visible = 0;
-            $('#mobileAreaCards .mobile-area-card').each(function () {
-                var matches = !query || String($(this).data('search') || '').indexOf(query) !== -1;
-                $(this).toggle(matches);
-                if (matches) visible++;
-            });
-            $('#mobileAreaNoResults').toggleClass('d-none', visible !== 0 || !query);
-        });
 
         function loadScript(src) {
             return new Promise(function (resolve, reject) {
@@ -562,15 +579,19 @@
         }
 
         $('#areasTable').DataTable({
+            dom: '<"areas-table-tools"lf>r<"areas-table-scroll"t><"areas-table-footer"ip>',
+            autoWidth: false,
             pageLength: 10,
             lengthMenu: [[10, 25, 50, 100, -1], [10, 25, 50, 100, 'All']],
             order: [[0, 'asc']],
             columnDefs: [
+                { targets: [2, 3], type: 'num' },
                 { targets: 4, orderable: false, searchable: false }
             ],
             language: {
                 emptyTable: 'No areas found. Add an area to get started.',
-                search: 'Search:',
+                search: 'Search areas',
+                searchPlaceholder: 'Area, city, province or barangay',
                 lengthMenu: 'Show _MENU_ areas',
                 info: 'Showing _START_ to _END_ of _TOTAL_ areas',
                 infoEmpty: 'Showing 0 areas',

@@ -661,9 +661,9 @@ class AreaDistributorController extends Controller
             ->where('status', 'Pending')
             ->count();
 
-        $localDealerQuery = Dealer::where('dealer_reference', 'LIKE', 'DL%')
+        $localDealerQuery = Dealer::on('regular_crm')->where('dealer_reference', 'LIKE', 'DL%')
             ->whereIn('area', $areaNames)->select('dealers.*');
-        $localDealers = (new DealerQuantities)->addTo($localDealerQuery, config('database.default'), 'dealers', 'dealers')
+        $localDealers = (new DealerQuantities)->addTo($localDealerQuery, 'regular_crm', 'dealers', 'dealers')
             ->get()->toBase();
 
         $crmDealers = $this->adCrmDealers($areaNames);
