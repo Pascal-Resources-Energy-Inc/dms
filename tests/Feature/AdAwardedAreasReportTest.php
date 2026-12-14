@@ -188,6 +188,24 @@ class AdAwardedAreasReportTest extends TestCase
         }
     }
 
+    public function test_area_nature_is_shown_and_exported_with_main_nature_as_the_legacy_fallback()
+    {
+        Schema::table('ad_areas', function ($table) { $table->string('nature_of_business')->nullable(); });
+        DB::table('ad_areas')->where('id', 1)->update(['nature_of_business' => 'BAKERY']);
+        DB::table('ad_areas')->where('id', 2)->update(['nature_of_business' => ' ']);
+        $rows = $this->report()['awards']->getCollection()->keyBy('id');
+        $this->assertSame('BAKERY', $rows[1]->nature_of_business);
+        $this->assertSame('LPG TRADING', $rows[2]->nature_of_business);
+        $this->assertSame('LPG TRADING', $rows[3]->nature_of_business);
+        $response = (new ReportController)->exportAdAwardedAreas($this->request(['search' => 'North Branch']));
+        ob_start(); $response->sendContent(); $csv = ob_get_clean();
+        $lines = array_map('str_getcsv', explode("\n", trim(substr($csv, 3))));
+        $this->assertCount(2, $lines);
+        $first = array_combine($lines[0], $lines[1]);
+        $this->assertSame('BAKERY', $first['Nature of Business']);
+        $this->assertSame('Corporation', $first['Business Type']);
+    }
+
     public function test_csv_matches_filtered_report_and_includes_rows_beyond_current_page()
     {
         for ($id = 10; $id < 22; $id++) $this->award($id, 1, 'Territory '.$id, ['business_name' => '=1+1']);

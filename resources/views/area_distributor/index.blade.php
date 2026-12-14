@@ -2,7 +2,7 @@
 
 @section('css')
 <link rel="icon" type="image/png" href="{{ asset('images/logo_nya.png') }}">
-<link rel="stylesheet" href="https://cdn.datatables.net/1.10.25/css/dataTables.bootstrap4.min.css">
+<link rel="stylesheet" href="{{ asset('design/vendors/datatables.net-bs4/dataTables.bootstrap4.css') }}">
 <style>
     .ad-page {
         --red: #b91c1c;
@@ -90,7 +90,14 @@
     .ad-pagination .pagination { gap: 3px; margin: 0; }
     .ad-pagination .page-link { min-width: 31px; color: #475467; font-size: 12px; text-align: center; border-color: var(--border); border-radius: 6px !important; }
     .ad-pagination .page-item.active .page-link { color: #fff; background: #5BC2E7; border-color: #5BC2E7; }
-    .dataTables_wrapper { padding: 12px 14px 14px; }
+    .ad-panel .dataTables_wrapper { position: relative; padding: 0; }
+    .ad-table-tools { display: flex; align-items: center; padding: 14px 16px; }
+    .ad-panel .dataTables_length label { display: inline-flex; align-items: center; gap: 8px; margin: 0; }
+    .ad-panel .dataTables_length select { min-width: 72px; min-height: 38px; margin: 0; border-radius: 7px; }
+    .ad-panel .dataTables_paginate, .ad-panel .dataTables_info { float: none !important; padding: 0 !important; text-align: left !important; }
+    .ad-panel .dataTables_paginate .pagination { display: flex; flex-wrap: wrap; justify-content: flex-end; margin: 0; }
+    .ad-panel .dataTables_processing { position: absolute; top: 60px; left: 50%; z-index: 2; width: 220px; margin-left: -110px; padding: 12px; text-align: center; border: 1px solid #dce6ef; border-radius: 8px; background: #fff; box-shadow: 0 4px 15px rgba(15,23,42,.1); }
+    .ad-filter-chips[hidden], #adDirectoryError[hidden] { display: none; }
     .dataTables_length label, .dataTables_info { color: var(--muted); font-size: 12px; }
     .dataTables_length select { width: 62px !important; }
     .dataTables_paginate .pagination { gap: 3px; }
@@ -107,6 +114,8 @@
     }
     @media (max-width: 480px) {
         .ad-stats, .ad-filter-form { grid-template-columns: 1fr; }
+        .ad-pagination { flex-direction: column; align-items: center; }
+        .ad-panel .dataTables_info { text-align: center !important; }
     }
 </style>
 @endsection
@@ -124,7 +133,7 @@
     $updateAreasRoute = $updateAreasRoute ?? 'update.areas';
     $destroyRoute = $destroyRoute ?? null;
     $canManageDistributor = $indexRoute !== 'ads' || auth()->user()->role !== \App\User::ROLE_PROVINCIAL_DISTRIBUTOR;
-    $filteredAwardedAreas = $ads->sum(function ($ad) { return $ad->areas->count(); });
+    $dataRoute = $dataRoute ?? ($indexRoute === 'pds' ? 'pds.data' : 'ads.data');
     $hasFilters = request()->filled('search') || request()->filled('status') || request()->filled('region') || request()->filled('project_type') || request()->filled('area');
 @endphp
 
@@ -157,105 +166,36 @@
     <div class="ad-filter">
         <div class="ad-filter-head">
             <div class="ad-filter-heading"><span><i class="ti ti-adjustments-horizontal"></i></span><div><strong>Filter Distributors</strong><small>Narrow results by partner, status, region, project, or area.</small></div></div>
-            @if($hasFilters)<a href="{{ route($indexRoute) }}" class="ad-clear-btn"><i class="ti ti-filter-off"></i> Clear Filters</a>@endif
+            @if($hasFilters)<a href="{{ route($indexRoute) }}" class="ad-clear-btn" data-clear-filters><i class="ti ti-filter-off"></i> Clear Filters</a>@endif
         </div>
-        <form method="GET" action="{{ route($indexRoute) }}" class="ad-filter-form">
+        <form method="GET" action="{{ route($indexRoute) }}" class="ad-filter-form" id="adDirectoryFilters">
             <div class="ad-filter-field"><label class="ad-filter-label" for="adSearch">Search</label><div class="ad-search"><i class="ti ti-search"></i><input type="search" id="adSearch" name="search" class="form-control" value="{{ request('search') }}" placeholder="Code, name, business, contact, or area"></div></div>
             <div class="ad-filter-field"><label class="ad-filter-label" for="adStatus">Status</label><select id="adStatus" name="status" class="form-select"><option value="">All statuses</option><option value="Active" @if(request('status') === 'Active') selected @endif>Active</option><option value="Inactive" @if(request('status') === 'Inactive') selected @endif>Inactive</option></select></div>
             <div class="ad-filter-field"><label class="ad-filter-label" for="adRegion">Region</label><select id="adRegion" name="region" class="form-select"><option value="">All regions</option>@foreach($regions as $region)<option value="{{ $region }}" @if(request('region') === $region) selected @endif>{{ strtoupper($region) }}</option>@endforeach</select></div>
             <div class="ad-filter-field"><label class="ad-filter-label" for="adProject">Project Type</label><select id="adProject" name="project_type" class="form-select"><option value="">All projects</option>@foreach($projectTypes as $projectType)<option value="{{ $projectType }}" @if(request('project_type') === $projectType) selected @endif>{{ strtoupper($projectType) }}</option>@endforeach</select></div>
             <div class="ad-filter-field"><label class="ad-filter-label" for="adArea">Awarded Area</label><input type="search" id="adArea" name="area" class="form-control" value="{{ request('area') }}" placeholder="Search area name"></div>
             <button type="submit" class="ad-filter-btn"><i class="ti ti-filter"></i> Apply</button>
-            <a href="{{ route($indexRoute) }}" class="ad-clear-btn"><i class="ti ti-refresh"></i> Reset</a>
+            <a href="{{ route($indexRoute) }}" class="ad-clear-btn" data-clear-filters><i class="ti ti-refresh"></i> Reset</a>
         </form>
-        @if($hasFilters)
-            <div class="ad-filter-chips">@foreach(['search' => 'Search', 'status' => 'Status', 'region' => 'Region', 'project_type' => 'Project', 'area' => 'Area'] as $key => $label)@if(request()->filled($key))<span class="ad-filter-chip"><i class="ti ti-tag"></i>{{ $label }}: {{ request($key) }}</span>@endif @endforeach</div>
-        @endif
+        <div class="ad-filter-chips" id="adFilterChips" hidden></div>
     </div>
 
     <div class="ad-panel">
-        <div class="ad-panel-head"><div><h5>{{ $distributorTitle }} Directory</h5><p>Showing {{ number_format($ads->firstItem() ?? 0) }}-{{ number_format($ads->lastItem() ?? 0) }} of {{ number_format($ads->total()) }} distributor(s), with {{ number_format($filteredAwardedAreas) }} awarded area(s) on this page.</p></div><span class="ad-result-badge"><i class="ti ti-list"></i> {{ number_format($ads->total()) }} Results</span></div>
-        @if($ads->count())
-            <div class="ad-table-wrap">
-                <table class="table ad-table align-middle" id="example">
-                    <thead><tr><th>Actions</th><th>Partner Code</th><th>Distributor</th><th>Contact</th><th>Business</th><th>Region</th><th>Awarded Areas</th><th>Status</th></tr></thead>
-                    <tbody>
-                    @foreach($ads as $ad)
-                        <tr>
-                            <td>
-                                <div class="ad-actions">
-                                    <a href="{{ route($viewRoute, $ad->id) }}" class="btn btn-outline-info ad-action-btn" title="View"><i class="ti ti-eye"></i></a>
-                                    @if($canManageDistributor)
-                                    <button type="button" class="btn btn-outline-warning ad-action-btn" data-bs-toggle="modal" data-bs-target="#edit_area_distributor-{{ $ad->id }}" title="Edit"><i class="ti ti-edit"></i></button>
-                                    @if($destroyRoute)
-                                        <form method="POST" action="{{ route($destroyRoute, $ad->id) }}" class="d-inline" onsubmit="return confirm('Remove this {{ strtolower($distributorSingular) }}? Existing operational history will be preserved.');">
-                                            @csrf
-                                            @method('DELETE')
-                                            <button type="submit" class="btn btn-outline-danger ad-action-btn" title="Delete"><i class="ti ti-trash"></i></button>
-                                        </form>
-                                    @endif
-                                    @endif
-                                </div>
-                            </td>
-                            <td><span class="ad-area-badge">{{ strtoupper($ad->store_code ?: '-') }}</span></td>
-                            <td><div class="ad-person"><span class="ad-avatar">{{ strtoupper(substr($ad->name ?: 'A', 0, 1)) }}</span><div><a href="{{ route($viewRoute, $ad->id) }}">{{ strtoupper($ad->name ?: '-') }}</a><small>{{ strtoupper($ad->business_type ?: $distributorSingular) }}</small></div></div></td>
-                            <td><span class="ad-muted"><i class="ti ti-phone"></i> {{ strtoupper($ad->contact_number ?: '-') }}</span></td>
-                            <td><strong>{{ strtoupper($ad->business_name ?: '-') }}</strong><span class="ad-muted">{{ strtoupper($ad->address ?: '-') }}</span></td>
-                            <td><span class="ad-muted"><i class="ti ti-map-pin"></i> {{ strtoupper($ad->location_region ?: '-') }}</span></td>
-                            <td class="ad-area-cell">
-                                @if($ad->areas->count())
-                                    {{-- <div class="ad-area-list">@foreach($ad->areas->take(4) as $area)<span class="ad-area-badge"><i class="ti ti-map-pin"></i>{{ strtoupper(($area->project_type ? $area->project_type . ': ' : '') . $area->area_name) }}</span>@endforeach @if($ad->areas->count() > 4)<span class="ad-area-badge ad-area-more">+{{ $ad->areas->count() - 4 }} more</span>@endif</div> --}}
-                                    <div class="ad-area-list">@foreach($ad->areas->take(4) as $area)<span class="ad-area-badge"><i class="ti ti-map-pin"></i>{{ strtoupper($area->area_name) }}</span>@endforeach @if($ad->areas->count() > 4)<span class="ad-area-badge ad-area-more">+{{ $ad->areas->count() - 4 }} more</span>@endif</div>
-                                @else
-                                    <span class="ad-no-area"><i class="ti ti-map-off"></i>No awarded areas</span>
-                                @endif
-                                @if($canManageDistributor)
-                                    <button type="button" class="btn btn-outline-primary ad-manage-btn" data-bs-toggle="modal" data-bs-target="#manageAreaModal-{{ $ad->id }}"><i class="ti ti-map-plus"></i> Manage Areas</button>
-                                @endif
-                            </td>
-                            <td><span class="ad-status {{ strtolower($ad->status ?: 'inactive') }}"><i class="ti ti-circle-filled"></i>{{ $ad->status ?: 'Inactive' }}</span></td>
-                        </tr>
-                    @endforeach
-                    </tbody>
-                </table>
-            </div>
-            @if($canManageDistributor)
-                @foreach($ads as $ad)
-                    @include('area_distributor.manage_areas')
-                    @include('area_distributor.edit')
-                @endforeach
-            @endif
-            @if($ads->hasPages())
-                <div class="ad-pagination">
-                    <div class="ad-pagination-summary">
-                        Showing {{ number_format($ads->firstItem() ?? 0) }} to {{ number_format($ads->lastItem() ?? 0) }} of {{ number_format($ads->total()) }} results
-                    </div>
-                    {{ $ads->links() }}
-                </div>
-            @endif
-        @else
-            <div class="ad-empty"><i class="ti ti-user-search"></i><strong>No {{ strtolower($distributorTitle) }} found</strong><div>Adjust the filters or add a new record.</div></div>
-        @endif
+        <div class="ad-panel-head">
+            <div><h5>{{ $distributorTitle }} Directory</h5><p id="adDirectorySummary" aria-live="polite">Loading distributors...</p></div>
+            <span class="ad-result-badge"><i class="ti ti-list"></i> <span id="adDirectoryCount">{{ number_format($totalAds) }}</span> Results</span>
+        </div>
+        <div id="adDirectoryError" class="alert alert-danger m-3" role="alert" hidden>Unable to load distributors. <button type="button" class="btn btn-sm btn-outline-danger" id="adDirectoryRetry">Try again</button></div>
+        <table class="table ad-table align-middle" id="example" data-source="{{ route($dataRoute) }}" style="width:100%" aria-label="{{ $distributorTitle }}">
+            <thead><tr><th>Actions</th><th>Partner Code</th><th>Distributor</th><th>Contact</th><th>Business</th><th>Region</th><th>Awarded Areas</th><th>Status</th></tr></thead>
+            <tbody></tbody>
+        </table>
     </div>
 </section>
+<div id="adDirectoryModals"></div>
+@include('area_distributor.partials.manage-area-assets')
 @endsection
 
-@if($showCreateButton && $canManageDistributor)
-    @include('area_distributor.create')
-@endif
-
 @section('javascript')
-<script src="https://cdn.jsdelivr.net/npm/sweetalert2@11"></script>
-<script src="https://cdn.datatables.net/1.10.25/js/jquery.dataTables.min.js"></script>
-<script src="https://cdn.datatables.net/1.10.25/js/dataTables.bootstrap4.min.js"></script>
-<script>
-    $(function () {
-        @if(session('success'))
-            Swal.fire({ icon: 'success', title: 'Success', text: @json(session('success')), confirmButtonText: 'OK' });
-        @endif
-        @if(session('error'))
-            Swal.fire({ icon: 'error', title: 'Error', text: @json(session('error')), confirmButtonText: 'OK' });
-        @endif
-    });
-</script>
+@include('area_distributor.partials.directory-script')
 @endsection

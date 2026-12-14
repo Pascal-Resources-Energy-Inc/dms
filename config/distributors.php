@@ -22,5 +22,6 @@ return [
         'WHOLE SALE & RETAIL OF UTILITIES',
         'GADGET, APPLIANCE & ELECTRONIC SHOP',
         'DISTRIBUTOR/WHOLESALER',
+        'FLOWER SHOP',
     ],
 ];

@@ -320,7 +320,7 @@
 
     .dataTables_paginate .page-link {
         border: 1px solid #dbe7ef;
-        border-radius: 8px !important;
+        /* border-radius: 8px !important; */
         color: #1678b4;
         font-size: 12px;
         font-weight: 900;
@@ -332,6 +332,16 @@
         color: #fff;
     }
 
+    .customer-page .dataTables_wrapper { position: relative; }
+    .customer-page .dataTables_processing { z-index: 2; padding: 16px; background: #fff; border: 1px solid #dbe7ef; border-radius: 8px; box-shadow: 0 4px 16px rgba(15,23,42,.08); }
+    .customer-page .dataTables_paginate .pagination { flex-wrap: wrap; }
+    .customer-page .dataTables_empty { white-space: normal; text-align: center; }
+    @media (max-width: 575px) {
+        .customer-page .dataTables_filter label { width: 100%; }
+        .customer-page .dataTables_filter input { width: 100%; margin: 6px 0 0; }
+        .customer-page .dataTables_paginate .pagination { justify-content: center; }
+        .customer-page .dataTables_paginate .page-link { padding: 6px 8px; }
+    }
     @media (max-width: 991px) {
         .customer-stat-grid {
             grid-template-columns: 1fr;
@@ -355,16 +365,11 @@
     $isAdminCustomerPage = auth()->user()->role === 'Admin';
     $isDistributorCustomerPage = $isDistributorCustomerPage ?? false;
     $hasProjectTabs = $isAdminCustomerPage || $isDistributorCustomerPage;
-    $adminCrmCustomers = $adminCrmCustomers ?? collect();
-    $adminCrm2Customers = $adminCrm2Customers ?? collect();
-    $regularCustomers = $regularCustomers ?? collect();
-    $totalCustomers = $customers->count();
-
     if ($hasProjectTabs) {
         $customerTabs = collect([
-            ['key' => 'Regular', 'label' => 'Regular', 'icon' => 'ti ti-users', 'count' => $regularCustomers->count()],
-            ['key' => 'admin_crms', 'label' => 'Project Rise', 'icon' => 'ti ti-database', 'count' => $adminCrmCustomers->count()],
-            ['key' => 'admin_crms2', 'label' => 'Project Genesis', 'icon' => 'ti ti-database-export', 'count' => $adminCrm2Customers->count()],
+            ['key' => 'Regular', 'label' => 'Regular', 'icon' => 'ti ti-users', 'count' => $customerSourceCounts['Regular']],
+            ['key' => 'admin_crms', 'label' => 'Project Rise', 'icon' => 'ti ti-database', 'count' => $customerSourceCounts['admin_crms']],
+            ['key' => 'admin_crms2', 'label' => 'Project Genesis', 'icon' => 'ti ti-database-export', 'count' => $customerSourceCounts['admin_crms2']],
         ]);
     } else {
         $customerTabs = collect([
@@ -447,13 +452,12 @@
             </div>
         </div>
 
-        <div id="customerEmptyState" class="customer-empty" style="display: {{ $customers->count() ? 'none' : 'block' }};">
-            <strong>No customers found</strong>
-            <span class="d-block mt-1">Switch tabs or add a customer to populate this list.</span>
+        <div id="customerTableError" class="customer-empty" role="alert" style="display:none">
+            <strong>Unable to load customers</strong>
+            <span class="d-block mt-1">Please try again.</span>
+            <button type="button" id="customerTableRetry" class="btn btn-outline-primary btn-sm mt-2">Retry</button>
         </div>
-
-        @if($customers->count())
-            <div id="customerTableWrap" class="table-responsive">
+        <div id="customerTableWrap">
                 <table id="customerTable" class="table customer-table transaction-table" style="width:100%">
                     <thead>
                         <tr>
@@ -470,57 +474,9 @@
                             <th>View</th>
                         </tr>
                     </thead>
-                    <tbody id="customerBody">
-                        @foreach($customers as $customer)
-                            @php
-                                $customerTabKey = $hasProjectTabs ? ($customer->source ?? 'Regular') : 'All';
-                                $isRemoteCustomer = $hasProjectTabs && $customerTabKey !== 'Regular';
-                                $address = strtoupper(trim(implode(', ', array_filter([
-                                    $customer->street_address,
-                                    $customer->location_barangay,
-                                    $customer->location_city,
-                                    $customer->location_province,
-                                ])) . ' ' . $customer->postal_code));
-                                $status = $customer->status == 'Active' ? 'Active' : 'Inactive';
-                                $serialNumber = $customer->serial && $customer->serial->serial_number ? $customer->serial->serial_number : '-';
-                                $points = $customer->total_points ?? $customer->transactions->sum('points_client');
-                                $customerViewUrl = $isRemoteCustomer
-                                    ? url('admin-crm-customer/' . $customerTabKey . '/' . $customer->id)
-                                    : url('view-client/' . $customer->id);
-                            @endphp
-                            <tr data-customer-tab-key="{{ $customerTabKey }}" data-customer-status="{{ $status }}">
-                                <td data-label="Reference"><span class="customer-ref">{{ strtoupper($customer->client_reference) }}</span></td>
-                                <td data-label="Customer">
-                                    <a href="{{ $customerViewUrl }}" class="customer-link">
-                                        {{ strtoupper($customer->display_name ?? $customer->name) }}
-                                    </a>
-                                </td>
-                                <td data-label="Contact">{{ $customer->number ?: '-' }}</td>
-                                <td data-label="Email">{{ strtoupper($customer->email_address ?: '-') }}</td>
-                                <td data-label="Serial number">{{ $serialNumber }}</td>
-                                <td data-label="Address"><div class="customer-muted">{{ $address ?: ($customer->address ?? '-') }}</div></td>
-                                <td data-label="Points"><span class="customer-points">{{ number_format($points) }}</span></td>
-                                <td data-label="{{ $isDistributorCustomerPage ? 'Area' : 'Center' }}">{{ strtoupper(($isDistributorCustomerPage ? ($customer->area ?? '') : $customer->center) ?: '-') }}</td>
-                                <td data-label="SPO">{{ strtoupper($customer->spo ?: '-') }}</td>
-                                <td data-label="Status">
-                                    <span class="customer-status {{ $status === 'Active' ? 'is-active' : 'is-inactive' }}">
-                                        {{ $status }}
-                                    </span>
-                                </td>
-                                <td data-label="Actions">
-                                    <a href="{{ $customerViewUrl }}"
-                                        class="customer-action-btn"
-                                        title="View customer">
-                                        <i class="ti ti-eye"></i>
-                                        {{-- <span>View Info</span> --}}
-                                    </a>
-                                </td>
-                            </tr>
-                        @endforeach
-                    </tbody>
+                    <tbody id="customerBody"></tbody>
                 </table>
-            </div>
-        @endif
+        </div>
     </div>
 </section>
 @include('new_customer')
@@ -534,7 +490,6 @@
 <script>
 $(document).ready(async function() {
     const $customerTable = $('#customerTable');
-    const isAdminCustomerPage = {{ $hasProjectTabs ? 'true' : 'false' }};
     const initialCustomerKey = "{{ $initialCustomerKey }}";
 
     function loadCustomerScript(src) {
@@ -607,126 +562,95 @@ $(document).ready(async function() {
         return true;
     }
 
-    if ($customerTable.length) {
-        let activeCustomerTab = $('.customer-tab.active').data('customer-tab') || initialCustomerKey;
-        let customerTable = null;
-        const $customerTableBody = $customerTable.find('tbody');
-        const allCustomerRows = $customerTableBody.find('tr').detach().toArray();
-
-        function customerRowMatchesActiveTab(row) {
-            if (isAdminCustomerPage) {
-                return row.getAttribute('data-customer-tab-key') === activeCustomerTab;
-            }
-
-            return activeCustomerTab === 'All' || row.getAttribute('data-customer-status') === activeCustomerTab;
-        }
-
-        function matchingCustomerRows() {
-            return allCustomerRows.filter(customerRowMatchesActiveTab);
-        }
-
-        function updateCustomerHeader(label, count) {
-            $('#customerTableTitle').text(label);
-            $('#customerTableCount').text(
-                count.toLocaleString() + ' record' + (count === 1 ? '' : 's') + ' listed'
-            );
-        }
-
-        function setCustomerEmptyState(label, count) {
-            const hasRows = count > 0;
-
-            $('#customerTableWrap').toggle(hasRows);
-            $('#customerEmptyState')
-                .toggle(!hasRows)
-                .find('strong')
-                .text(hasRows ? 'No customers found' : 'No ' + String(label).toLowerCase() + ' customers found');
-            $('#customerEmptyState span').text(
-                hasRows ? '' : 'Switch tabs or add a customer to populate this list.'
-            );
-        }
-
-        function activateCustomerTab($tab) {
-            activeCustomerTab = $tab.data('customer-tab');
-            const label = $tab.data('customer-label') || activeCustomerTab;
-            const count = matchingCustomerRows().length;
-
-            $('.customer-tab')
-                .removeClass('active')
-                .attr('aria-selected', 'false');
-
-            $tab
-                .addClass('active')
-                .attr('aria-selected', 'true');
-
-            updateCustomerHeader(label, count);
-            setCustomerEmptyState(label, count);
-
-            return count;
-        }
-
-        function renderCustomerRows() {
-            const rows = matchingCustomerRows();
-
-            if (customerTable) {
-                customerTable.clear();
-                customerTable.rows.add($(rows)).search('').page('first').draw();
-                return;
-            }
-
-            $customerTableBody.empty().append(rows);
-        }
-
-        $customerTableBody.empty().append(matchingCustomerRows());
-
-        if (await ensureCustomerDataTables()) {
-            try {
-                customerTable = $customerTable.DataTable({
-                    pageLength: 10,
-                    lengthMenu: [[10, 25, 50, 100, -1], [10, 25, 50, 100, 'All']],
-                    paging: true,
-                    searching: true,
-                    info: true,
-                    deferRender: true,
-                    autoWidth: false,
-                    columnDefs: [
-                        { targets: [10], orderable: false, searchable: false }
-                    ],
-                    order: [[0, 'asc']],
-                    language: {
-                        search: 'Search customers:',
-                        lengthMenu: 'Show _MENU_ records',
-                        info: 'Showing _START_ to _END_ of _TOTAL_ customers',
-                        infoEmpty: 'No customers to show',
-                        zeroRecords: 'No matching customers found.',
-                        emptyTable: 'No customers found.',
-                        paginate: {
-                            previous: 'Previous',
-                            next: 'Next'
-                        }
-                    }
-                });
-            } catch (error) {
-                console.warn('Customer DataTables failed to initialize. Using basic table tabs.', error);
-                customerTable = null;
-            }
-        } else {
-            console.warn('Customer DataTables failed to load. Using basic table tabs.');
-        }
-
-        $('.customer-tab').on('click', function() {
-            activateCustomerTab($(this));
-            renderCustomerRows();
+    let activeCustomerTab = initialCustomerKey;
+    let customerTable = null;
+    function showCustomerTableError() {
+        $('#customerTableError').show();
+    }
+    if ($customerTable.length && await ensureCustomerDataTables()) {
+        const labels = ['Reference', 'Customer', 'Contact', 'Email', 'Serial number', 'Address', 'Points', @json($isDistributorCustomerPage ? 'Area' : 'Center'), 'SPO', 'Status', 'Actions'];
+        const showCustomerFullName = @json($showCustomerFullName);
+        const fields = ['reference', 'customer', 'contact', 'email', 'serial', 'address', 'points', 'territory', 'spo', 'status', 'action'];
+        // Keep the Users table's compact page controls, including on narrow screens.
+        $.fn.dataTable.ext.pager.customers_compact = function(page, pages) {
+            const numbers = [];
+            let start = Math.max(0, page - 2);
+            const end = Math.min(pages, start + 5);
+            start = Math.max(0, end - 5);
+            if (start > 0) numbers.push(0);
+            if (start > 1) numbers.push('ellipsis');
+            for (let i = start; i < end; i++) numbers.push(i);
+            if (end < pages - 1) numbers.push('ellipsis');
+            if (end < pages) numbers.push(pages - 1);
+            return ['previous', numbers, 'next'];
+        };
+        $customerTable.on('error.dt', function(event) {
+            event.preventDefault();
+            showCustomerTableError();
         });
-
-        setCustomerEmptyState($('.customer-tab.active').data('customer-label') || activeCustomerTab, matchingCustomerRows().length);
-    } else {
-        $('.customer-tab').on('click', function () {
+        customerTable = $customerTable.DataTable({
+            processing: true,
+            serverSide: true,
+            pageLength: 10,
+            lengthMenu: [[10, 25, 50, 100], [10, 25, 50, 100]],
+            searchDelay: 350,
+            autoWidth: false,
+            pagingType: 'customers_compact',
+            dom: "<'row'<'col-sm-12 col-md-6'l><'col-sm-12 col-md-6'f>><'table-responsive'tr><'row align-items-center'<'col-sm-12 col-md-5'i><'col-sm-12 col-md-7'p>>",
+            order: [[0, 'asc']],
+            ajax: {
+                url: @json(route('customers.data')),
+                data: function(data) { data.tab = activeCustomerTab; },
+                dataSrc: function(json) {
+                    if (customerTable && Number(json.draw) !== customerTable.settings()[0].iDraw) return json.data;
+                    $('#customerTableError').hide();
+                    const count = Number(json.recordsTotal) || 0;
+                    const $tab = $('.customer-tab.active');
+                    $tab.attr('data-count', count).find('.customer-tab-count').text(count.toLocaleString());
+                    $('#customerTableCount').text(count.toLocaleString() + ' record' + (count === 1 ? '' : 's') + ' listed');
+                    return json.data;
+                },
+                error: function() {
+                    showCustomerTableError();
+                    // Finish this draw so the processing overlay never stays stuck.
+                    const settings = customerTable && customerTable.settings()[0];
+                    if (settings) $.fn.dataTable.ext.internal._fnProcessingDisplay(settings, false);
+                }
+            },
+            columns: fields.map(function(field, index) {
+                return { data: field, orderable: index !== 10 && (index !== 1 || showCustomerFullName), searchable: index !== 10 };
+            }),
+            createdRow: function(row) {
+                $(row).children('td').each(function(index) { $(this).attr('data-label', labels[index]); });
+            },
+            language: {
+                processing: 'Loading customers...',
+                search: 'Search customers:',
+                lengthMenu: 'Show _MENU_ records',
+                info: 'Showing _START_ to _END_ of _TOTAL_ customers',
+                infoEmpty: 'No customers to show',
+                zeroRecords: 'No matching customers found.',
+                emptyTable: 'No customers found. Switch tabs or add a customer to populate this list.',
+                paginate: { previous: 'Previous', next: 'Next' }
+            }
+        });
+        $('.customer-tab').on('click', function() {
+            if ($(this).attr('aria-selected') === 'true') return;
+            activeCustomerTab = $(this).data('customer-tab');
             $('.customer-tab').removeClass('active').attr('aria-selected', 'false');
             $(this).addClass('active').attr('aria-selected', 'true');
             $('#customerTableTitle').text($(this).data('customer-label'));
-            $('#customerEmptyState strong').text('No ' + String($(this).data('customer-label')).toLowerCase() + ' customers found');
+            $('#customerTableCount').text(Number($(this).attr('data-count')).toLocaleString() + ' records listed');
+            $('#customerTableError').hide();
+            customerTable.search('').page('first').draw();
         });
+    } else {
+        showCustomerTableError();
     }
+    $('#customerTableRetry').on('click', function() {
+        if (customerTable) customerTable.ajax.reload(null, false);
+        else window.location.reload();
+    });
 
     $('#new_customer').on('shown.bs.modal', function () {
         if (typeof map === 'undefined' || !map) {

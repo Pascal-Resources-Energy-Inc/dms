@@ -40,7 +40,7 @@
         </div>
     </div>
 </div>
-<?php if (empty($GLOBALS['manageAreaAssetsRendered'])): ?>
+<?php if (empty($deferDistributorAssets) && empty($GLOBALS['manageAreaAssetsRendered'])): ?>
 <?php $GLOBALS['manageAreaAssetsRendered'] = true; ?>
 @include('area_distributor.partials.manage-area-assets')
 <?php endif; ?>

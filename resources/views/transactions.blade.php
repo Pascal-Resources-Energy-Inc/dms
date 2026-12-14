@@ -1,346 +1,129 @@
 @extends('layouts.header')
-<style>
-    .content-area:has(.welcome-client) {
-        margin-top: 90px !important;
-    }
-
-    .welcome {
-        margin-top: auto !important;
-    }
-
-    .transaction-page {
-        display: grid;
-        gap: 16px;
-    }
-    .transaction-summary-card {
-        min-height: 126px;
-        border: 0;
-        border-radius: 8px !important;
-        box-shadow: 0 10px 24px rgba(15, 23, 42, .08);
-    }
-    .transaction-summary-card .card-body {
-        display: grid;
-        align-content: space-between;
-        min-height: 126px;
-    }
-    .transaction-panel {
-        border: 1px solid #e6e9ef;
-        border-radius: 8px !important;
-        box-shadow: 0 10px 26px rgba(15, 23, 42, .06);
-        overflow: hidden;
-    }
-    .transaction-panel .card-body {
-        padding: 18px;
-    }
-    .transaction-toolbar {
-        display: flex;
-        flex-wrap: wrap;
-        align-items: center;
-        justify-content: space-between;
-        gap: 10px;
-        margin-bottom: 14px;
-    }
-    .transaction-toolbar-actions {
-        display: flex;
-        flex-wrap: wrap;
-        align-items: center;
-        gap: 8px;
-    }
-    .transaction-toolbar .btn,
-    .export-btn-custom {
-        min-height: 38px;
-        border-radius: 8px;
-        font-size: 13px;
-        font-weight: 800;
-    }
-    .search-name-responsive {
-        width: 180px !important;
-    }
-    .transaction-table {
-        margin: 0 !important;
-    }
-    .transaction-table th {
-        color: #667085;
-        font-size: 11px;
-        font-weight: 900;
-        letter-spacing: .04em;
-        text-align: center;
-        text-transform: uppercase;
-        background: #f8fafc;
-        border-bottom: 1px solid #edf0f5 !important;
-        white-space: nowrap;
-    }
-    .transaction-table td {
-        color: #344054;
-        font-size: 13px;
-        vertical-align: middle;
-        border-color: #f1f3f6;
-    }
-    .transaction-table tbody tr:hover {
-        background: #f8fbff;
-    }
-    .transaction-table .form-check-input,
-    .transaction-table input[type="checkbox"] {
-        cursor: pointer;
-    }
-    .dataTables_wrapper {
-        display: grid;
-        gap: 12px;
-    }
-    .dataTables_wrapper .row:first-child,
-    .dataTables_wrapper .row:last-child {
-        align-items: center;
-        row-gap: 10px;
-    }
-    .dataTables_wrapper .dataTables_length label,
-    .dataTables_wrapper .dataTables_filter label,
-    .dataTables_wrapper .dataTables_info {
-        color: #667085;
-        font-size: 12px;
-        font-weight: 700;
-    }
-    .dataTables_wrapper .dataTables_filter input,
-    .dataTables_wrapper .dataTables_length select {
-        min-height: 36px;
-        border: 1px solid #dfe4ea;
-        border-radius: 8px;
-        box-shadow: none;
-    }
-    .dataTables_wrapper .dataTables_filter input {
-        min-width: 230px;
-        margin-left: 8px;
-        padding: 6px 10px;
-    }
-    .dataTables_wrapper .dataTables_length select {
-        padding: 4px 28px 4px 8px;
-    }
-    .dataTables_wrapper .pagination {
-        justify-content: flex-end;
-        gap: 4px;
-        margin: 0;
-    }
-    .dataTables_wrapper .page-link {
-        min-width: 34px;
-        color: #475467;
-        font-size: 12px;
-        text-align: center;
-        border-color: #dfe4ea;
-        border-radius: 7px !important;
-    }
-    .dataTables_wrapper .page-item.active .page-link {
-        color: #fff;
-        background: #5BC2E7;
-        border-color: #5BC2E7;
-    }
-    .dataTables_wrapper .dataTables_paginate .paginate_button:focus,
-    .dataTables_wrapper .page-link:focus {
-        box-shadow: none;
-        outline: none;
-    }
-    @media (max-width: 768px) {
-        .modal-dialog {
-            margin: 1rem;
-            max-width: 100%;
-        }
-        .transaction-toolbar {
-            align-items: stretch;
-            flex-direction: column;
-        }
-        .transaction-toolbar-actions,
-        .transaction-toolbar-actions .btn,
-        #exportExcelContainer,
-        #exportExcelContainer .btn {
-            width: 100%;
-        }
-        .search-name-responsive {
-            width: 100% !important;
-        }
-        .dataTables_wrapper .dataTables_filter input {
-            min-width: 0;
-            width: 100%;
-            margin: 6px 0 0;
-        }
-        .dataTables_wrapper .dataTables_filter,
-        .dataTables_wrapper .dataTables_length,
-        .dataTables_wrapper .dataTables_info,
-        .dataTables_wrapper .dataTables_paginate {
-            text-align: left;
-        }
-        .dataTables_wrapper .pagination {
-            justify-content: flex-start;
-        }
-    }
-</style>
+@section('css')
 <link rel="stylesheet" href="{{ asset('design/vendors/datatables.net-bs4/dataTables.bootstrap4.css') }}">
 <link href="https://cdn.jsdelivr.net/npm/tom-select@2.3.1/dist/css/tom-select.min.css" rel="stylesheet">
-<script src="https://cdn.jsdelivr.net/npm/tom-select@2.3.1/dist/js/tom-select.complete.min.js"></script>
-<script src="https://unpkg.com/html5-qrcode" type="text/javascript"></script>
+@include('partials.transactions-styles')
+@endsection
 
 @section('head')
 <meta name="csrf-token" content="{{ csrf_token() }}">
 @endsection
 @section('content')
-<div class="welcome transaction-page @if(auth()->user()->role === 'Dealer') welcome-client @endif">
-    <div class="row">
-        <!-- Cards Section - All 4 cards in one row -->
-        <div class="col-12">
-            <div class="row mb-0 cards">
-                <!-- Total Sales -->
-                  <div class="col-sm-6 col-lg-4 col-xl-2">
-                    <div class="card transaction-summary-card warning-card overflow-hidden text-bg-primary w-100">
-                        <div class="card-body p-4">
-                          <div class="mb-7">
-                            <i class="ti ti-brand-producthunt fs-8 fw-lighter"></i>
-                          </div>
-                          <h5 class="text-white fw-bold fs-14 text-nowrap">
-                          {{ $transactions->sum(function($transaction) {
-                                return $transaction->price * $transaction->qty;
-                            }) }}
-                          </h5>
-                          <p class="opacity-50 mb-0 ">TOTAL SALES</p>
-                        </div>
-                    </div>
-                </div>
-                  <div class="col-sm-6 col-lg-4 col-xl-2">
-                    <div class="card transaction-summary-card danger-card overflow-hidden text-bg-primary w-100">
-                        <div class="card-body p-4">
-                          <div class="mb-7">
-                            <i class="ti ti-brand-producthunt fs-8 fw-lighter"></i>
-                          </div>
-                          <h5 class="text-white fw-bold fs-14 text-nowrap">
-                            {{$transactions->count()}}
-                          </h5>
-                          <p class="opacity-50 mb-0 ">TRANSACTIONS</p>
-                        </div>
-                    </div>
-                </div>
-                <div class="col-sm-6 col-lg-4 col-xl-2">
-                    <div class="card transaction-summary-card info-card overflow-hidden text-bg-primary w-100">
-                        <div class="card-body p-4">
-                          <div class="mb-7">
-                            <i class="ti ti-brand-producthunt fs-8 fw-lighter"></i>
-                          </div>
-                          <h5 class="text-white fw-bold fs-14 text-nowrap">
-                            {{$transactions->sum('qty')}}
-                          </h5>
-                          <p class="opacity-50 mb-0 ">QTY SOLD</p>
-                        </div>
-                    </div>
-                </div>
-                <div class="col-sm-6 col-lg-4 col-xl-2">
-                    <div class="card transaction-summary-card info-card overflow-hidden text-bg-primary w-100">
-                        <div class="card-body p-4">
-                          <div class="mb-7">
-                            <i class="ti ti-brand-producthunt fs-8 fw-lighter"></i>
-                          </div>
-                          <h5 class="text-white fw-bold fs-14 text-nowrap">
-                            {{$transactions->sum('points_dealer') + $transactions->sum('points_client')}}
-                          </h5>
-                          <p class="opacity-50 mb-0 ">TOTAL POINTS</p>
-                        </div>
-                    </div>
-                </div>
+@php
+    $transactions = collect($transactions);
+    $selectedProject = $selectedProject ?? 'Regular';
+    $isProjectTransactions = $selectedProject !== 'Regular';
+    $canDeleteTransactions = !$isProjectTransactions && auth()->user()->role === 'Admin' && auth()->user()->can_delete === 'on';
+    $transactionSummary = $transactionSummary ?? ['total' => $transactions->count(),
+        'sales' => $transactions->sum(function ($transaction) { return $transaction->price * $transaction->qty; }),
+        'qty' => $transactions->sum('qty'), 'points' => $transactions->sum('points_dealer') + $transactions->sum('points_client')];
+@endphp
+<section class="transaction-page">
+    <header class="transaction-heading">
+        <div><h3>Transactions</h3><p>Review sales, quantities, and loyalty points in one place.</p></div>
+    </header>
+    @if(!empty($projectTabs))
+    <nav class="transaction-project-tabs" aria-label="Transaction projects">
+        @foreach($projectTabs as $projectTab)
+        <a href="{{ route('transactions', ['project' => $projectTab['label']]) }}"
+            class="transaction-project-tab {{ $selectedProject === $projectTab['label'] ? 'is-active' : '' }}"
+            @if($selectedProject === $projectTab['label']) aria-current="page" @endif>
+            <span>{{ $projectTab['label'] }}</span>
+            <span class="transaction-project-count">{{ $projectTab['unavailable'] ? '—' : number_format($projectTab['count']) }}</span>
+        </a>
+        @endforeach
+    </nav>
+    @endif
+    @if(!empty($projectLoadError))
+        <div class="alert alert-warning mb-0" role="alert">Unable to load {{ $selectedProject }} transactions. Please refresh to try again.</div>
+    @endif
+    <div class="transaction-summary-grid">
+        <article class="transaction-stat is-sales">
+            <span class="transaction-stat-icon"><i class="bi bi-cash-stack" aria-hidden="true"></i></span>
+            <div><span class="transaction-stat-label">Total sales</span><strong class="transaction-stat-value">₱{{ number_format($transactionSummary['sales'], 2) }}</strong></div>
+        </article>
+        <article class="transaction-stat">
+            <span class="transaction-stat-icon"><i class="bi bi-receipt" aria-hidden="true"></i></span>
+            <div><span class="transaction-stat-label">Transactions</span><strong class="transaction-stat-value">{{ number_format($transactionSummary['total']) }}</strong></div>
+        </article>
+        <article class="transaction-stat is-qty">
+            <span class="transaction-stat-icon"><i class="bi bi-box-seam" aria-hidden="true"></i></span>
+            <div><span class="transaction-stat-label">Quantity sold</span><strong class="transaction-stat-value">{{ number_format($transactionSummary['qty'], 2) }}</strong></div>
+        </article>
+        <article class="transaction-stat is-points">
+            <span class="transaction-stat-icon"><i class="bi bi-stars" aria-hidden="true"></i></span>
+            <div><span class="transaction-stat-label">Total points</span><strong class="transaction-stat-value">{{ number_format($transactionSummary['points'], 2) }}</strong></div>
+        </article>
+    </div>
+    <div class="transaction-panel">
+        <div class="transaction-toolbar">
+            <div><h5>Transaction history <span class="transaction-record-count">{{ number_format($transactionSummary['total']) }} records</span></h5><p>{{ $isProjectTransactions ? $selectedProject . ' customer transactions.' : 'Search and review recorded customer transactions.' }}</p></div>
+            <div class="transaction-toolbar-actions">
+                @if(auth()->user()->role === 'Admin')
+                    @if(!$isProjectTransactions)<button type="button" class="btn btn-primary" data-bs-toggle="modal" data-bs-target="#addTransactionModalAdmin"><i class="bi bi-search" aria-hidden="true"></i> Search Name</button>@endif
+                    <div id="exportExcelContainer"></div>
+                @else
+                    <button type="button" class="btn btn-outline-primary" data-bs-toggle="modal" data-bs-target="#qrScannerModal"><i class="bi bi-qr-code-scan" aria-hidden="true"></i> Scan QR</button>
+                    <button type="button" class="btn btn-primary" data-bs-toggle="modal" data-bs-target="#addTransactionModal"><i class="bi bi-search" aria-hidden="true"></i> Search Name</button>
+                @endif
             </div>
         </div>
-        
-        <div class="col-12">
-            <div class="card transaction-panel w-100">  
-                <div class="card-body">
-                  <div class="transaction-toolbar">
-                    <h5 class="mb-0 fw-bold">Transactions</h5>
-                    <div class="transaction-toolbar-actions">
-                      @if(auth()->user()->role == "Admin")
-                          <button type="button" class="btn btn-primary" data-bs-toggle="modal" data-bs-target="#addTransactionModalAdmin">
-                              <i class="bi bi-plus-lg"></i> Search Name
-                          </button>
-                          <div id="exportExcelContainer"></div>
-                          <button type="button" class="btn btn-danger btn-sm" id="deleteSelectedBtn" title="Delete Selected" style="display: none; height: 38px;">
-                              <i class="bi bi-trash"></i> Delete All
-                          </button>
-                      @else
-                          <button class="btn btn-warning" data-bs-toggle="modal" data-bs-target="#qrScannerModal">
-                              Scan QR
-                          </button>
-                          <button type="button" class="btn btn-primary search-name-responsive" data-bs-toggle="modal" data-bs-target="#addTransactionModal">
-                              <i class="bi bi-plus-lg"></i> Search Name
-                          </button>
-                      @endif
-                    </div>
-                  </div>
-
-                  <div class="table-responsive">
-                      <table class="table table-hover align-middle transaction-table" id="example" style="width:100%">
-                          <thead class="table-light">
-                              <tr>
-                                  @if(auth()->user()->role == "Admin" && auth()->user()->can_delete === "on")
-                                      <th scope="col" style="width: 50px; text-align: center;">
-                                          <div class="d-flex align-items-center justify-content-center">
-                                              <input type="checkbox" id="selectAll" title="Select All" style="cursor: pointer;">
-                                          </div>
-                                      </th>
-                                  @endif
-                                  <th scope="col">ID</th>
-                                  <th scope="col">Date</th>
-                                  <th scope="col">Quantity</th>
-                                  <th scope="col">Amount</th>
-                                  <th scope="col">Dealer</th>
-                                  <th scope="col">Customer</th>
-                                  <th scope="col">Dealer Points</th>
-                                  <th scope="col">Customer Points</th>
-                                  <th scope="col">Item</th>
-                                  @if(auth()->user()->role == "Admin" && auth()->user()->can_delete === "on")
-                                      <th scope="col" style="width: 80px; text-align: center;">Actions</th>
-                                  @endif
-                              </tr>
-                          </thead>
-                          <tbody id="transactionBody">
-                              @foreach($transactions as $transaction)
-                                  <tr id="transaction-row-{{$transaction->id}}">
-                                      @if(auth()->user()->role == "Admin" && auth()->user()->can_delete === "on")
-                                          <td style="text-align: center;">
-                                              <input type="checkbox" class="checkbox-item" data-id="{{$transaction->id}}" style="cursor: pointer;">
-                                          </td>
-                                      @endif
-                                      <td>{{$transaction->id}}</td>
-                                      <td>{{ date('M d, Y', strtotime($transaction->date)) }}</td>
-                                      <td>{{ number_format($transaction->qty, 2) }}</td>
-                                      <td>{{ number_format($transaction->qty * $transaction->price, 2) }}</td>
-                                      <td>{{ $transaction->dealer->name ?? '' }}</td>
-                                      <td>{{ $transaction->customer->name ?? '' }}</td>
-                                      <td><span class='text-success'>{{ $transaction->points_dealer }}</span></td>
-                                      <td><span class='text-success'>{{ $transaction->points_client }}</span></td>
-                                      <td>{{ strtoupper($transaction->item) }}</td>
-                                      @if(auth()->user()->role == "Admin" && auth()->user()->can_delete === "on")
-                                          <td style="text-align: center;">
-                                              <button type="button" class="btn btn-danger btn-sm delete-single" 
-                                                      data-id="{{ $transaction->id }}" 
-                                                      title="Delete"
-                                                      style="cursor: pointer;">
-                                                  <i class="bi bi-trash"></i>
-                                              </button>
-                                          </td>
-                                      @endif
-                                  </tr>
-                              @endforeach
-                          </tbody>
-                      </table>
-                  </div>
+        @if($isProjectTransactions)
+        <div class="transaction-data-error alert alert-warning m-3" id="transactionDataError" role="alert" hidden>
+            Unable to load transactions. <button type="button" class="btn btn-outline-primary" id="retryProjectTransactions">Retry</button>
+        </div>
+        @endif
+        @if($canDeleteTransactions)
+            <div class="transaction-selection" id="transactionSelection" hidden>
+                <strong id="selectedTransactionCount" aria-live="polite"></strong>
+                <div class="transaction-selection-actions">
+                    <button type="button" class="btn btn-outline-primary" id="clearTransactionSelection">Clear selection</button>
+                    <button type="button" class="btn btn-outline-danger" id="deleteSelectedBtn"><i class="bi bi-trash" aria-hidden="true"></i> Delete selected</button>
                 </div>
             </div>
-        </div>
+        @endif
+        <table class="table transaction-table" id="example" style="width:100%" aria-label="Transaction history">
+            <thead><tr>
+                @if($canDeleteTransactions)<th class="transaction-select"><input type="checkbox" id="selectAll" aria-label="Select transactions on this page" title="Select this page"></th>@endif
+                <th>ID</th><th>Date</th><th>Dealer</th><th>Customer</th><th>Product</th><th class="transaction-numeric">Quantity</th><th class="transaction-numeric">Amount (PHP)</th><th class="transaction-numeric">Dealer points</th><th class="transaction-numeric">Customer points</th>
+                @if($canDeleteTransactions)<th class="transaction-actions">Actions</th>@endif
+            </tr></thead>
+            <tbody id="transactionBody">
+                @foreach($transactions as $transaction)
+                    <tr id="transaction-row-{{ $transaction->id }}">
+                        @if($canDeleteTransactions)
+                            <td class="transaction-select"><input type="checkbox" class="checkbox-item" id="transaction-check-{{ $transaction->id }}" data-id="{{ $transaction->id }}" aria-label="Select transaction {{ $transaction->id }}"><label class="transaction-select-label" for="transaction-check-{{ $transaction->id }}">Select transaction</label></td>
+                        @endif
+                        <td class="transaction-reference" data-label="ID" data-order="{{ $transaction->id }}">{{ $transaction->id }}</td>
+                        <td class="transaction-date" data-label="Date" data-order="{{ strtotime($transaction->date) }}">{{ date('M d, Y', strtotime($transaction->date)) }}</td>
+                        <td class="transaction-person" data-label="Dealer">{{ $transaction->dealer->name ?? '—' }}</td>
+                        <td class="transaction-person" data-label="Customer">{{ $transaction->customer->name ?? '—' }}</td>
+                        <td class="transaction-product" data-label="Product">{{ strtoupper($transaction->item) }}</td>
+                        <td class="transaction-numeric" data-label="Quantity" data-order="{{ $transaction->qty }}">{{ number_format($transaction->qty, 2) }}</td>
+                        <td class="transaction-numeric transaction-amount" data-label="Amount (PHP)" data-order="{{ $transaction->qty * $transaction->price }}">{{ number_format($transaction->qty * $transaction->price, 2) }}</td>
+                        <td class="transaction-numeric" data-label="Dealer points" data-order="{{ $transaction->points_dealer }}"><span class="transaction-point">{{ number_format($transaction->points_dealer, 2) }}</span></td>
+                        <td class="transaction-numeric" data-label="Customer points" data-order="{{ $transaction->points_client }}"><span class="transaction-point">{{ number_format($transaction->points_client, 2) }}</span></td>
+                        @if($canDeleteTransactions)
+                            <td class="transaction-actions" data-label="Actions"><button type="button" class="btn delete-single" data-id="{{ $transaction->id }}" title="Delete transaction" aria-label="Delete transaction {{ $transaction->id }}"><i class="bi bi-trash" aria-hidden="true"></i></button></td>
+                        @endif
+                    </tr>
+                @endforeach
+            </tbody>
+        </table>
     </div>
 </section>
-
-@if(auth()->user()->role == "Admin")
-  @include('new_transaction_admin')
-@else
-  @include('new_transaction')
-@endif
-@include('qr_scanner')
-
+<div class="transaction-modals">
+    @if(auth()->user()->role === 'Admin' && !$isProjectTransactions)
+        @include('new_transaction_admin')
+    @elseif(auth()->user()->role !== 'Admin')
+        @include('new_transaction')
+    @endif
+    @include('qr_scanner')
+</div>
 @endsection
 
 @section('javascript')
+<script src="https://cdn.jsdelivr.net/npm/tom-select@2.3.1/dist/js/tom-select.complete.min.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/sweetalert2@11"></script>
 
 {{-- <script>
@@ -399,6 +182,11 @@
 
     async function ensureDataTables() {
         if ($.fn && $.fn.DataTable) {
+            try {
+                await loadScript("{{ asset('design/vendors/datatables.net-bs4/dataTables.bootstrap4.js') }}");
+            } catch (error) {
+                console.warn('Continuing with core DataTables styling.');
+            }
             return true;
         }
 
@@ -453,13 +241,44 @@ $(async function() {
     var hasSelectColumn = $('#selectAll').length > 0;
     var orderColumnIndex = hasSelectColumn ? 1 : 0;
     var disabledOrderTargets = hasSelectColumn ? [0, actionColumnIndex] : [];
+    const isProjectTransactions = @json($isProjectTransactions);
+    const selectedProject = @json($selectedProject);
+
+    $.fn.dataTable.ext.pager.transactions_compact = function(page, pages) {
+        var start = Math.max(0, Math.min(page - 2, pages - 5)), numbers = [];
+        for (var n = start; n < Math.min(start + 5, pages); n++) numbers.push(n);
+        numbers.DT_el = 'span';
+        return ['previous', numbers, 'next'];
+    };
 
     const table = $('#example').DataTable({
-        dom: '<"row"<"col-sm-12 col-md-6"l><"col-sm-12 col-md-6"f>>' +
-             '<"row"<"col-sm-12"tr>>' +
-             '<"row"<"col-sm-12 col-md-5"i><"col-sm-12 col-md-7"p>>',
+        dom: '<"transaction-table-tools"l<"transaction-page-select">f>r<"transaction-table-scroll"t><"transaction-table-footer"ip>',
+        pagingType: 'transactions_compact',
         pageLength: 10,
-        lengthMenu: [[10, 25, 50, 100, -1], [10, 25, 50, 100, 'All']],
+        lengthMenu: isProjectTransactions ? [[10, 25, 50, 100], [10, 25, 50, 100]] : [[10, 25, 50, 100, -1], [10, 25, 50, 100, 'All']],
+        processing: isProjectTransactions,
+        serverSide: isProjectTransactions,
+        searchDelay: isProjectTransactions ? 350 : 0,
+        @if($isProjectTransactions)
+        ajax: {
+            url: @json(route('transactions.data')),
+            data: function(data) { data.project = selectedProject; },
+            dataSrc: function(json) { $('#transactionDataError').prop('hidden', true); return json.data; },
+            error: function() {
+                $('#transactionDataError').prop('hidden', false);
+                const settings = $.fn.dataTable.settings.filter(function(setting) { return setting.nTable.id === 'example'; })[0];
+                if (settings) $.fn.dataTable.ext.internal._fnProcessingDisplay(settings, false);
+            }
+        },
+        columns: Array.from({length: 9}, function(_, index) {
+            return {data: index, render: function(value, type) { return type === 'sort' || type === 'type' ? value.sort : value.display; }};
+        }),
+        createdRow: function(row) {
+            const labels = ['ID', 'Date', 'Dealer', 'Customer', 'Product', 'Quantity', 'Amount (PHP)', 'Dealer points', 'Customer points'];
+            const classes = ['transaction-reference', 'transaction-date', 'transaction-person', 'transaction-person', 'transaction-product', 'transaction-numeric', 'transaction-numeric transaction-amount', 'transaction-numeric', 'transaction-numeric'];
+            $(row).children('td').each(function(index) { $(this).attr('data-label', labels[index]).addClass(classes[index]); });
+        },
+        @endif
         autoWidth: false,
         responsive: false,
         columnDefs: [
@@ -475,6 +294,7 @@ $(async function() {
         destroy: true,
         order: [[orderColumnIndex, 'desc']],
         language: {
+            processing: 'Loading transactions...',
             search: 'Search transactions:',
             searchPlaceholder: 'ID, dealer, customer, item...',
             lengthMenu: 'Show _MENU_ records',
@@ -487,12 +307,23 @@ $(async function() {
             }
         }
     });
+    $('#retryProjectTransactions').on('click', function() { table.ajax.reload(null, false); });
+
+    if (hasSelectColumn) {
+        $('<label><input type="checkbox" id="mobileSelectAll"> Select this page</label>').appendTo('.transaction-page-select');
+    }
+    table.on('draw', updateUI);
 
     var $exportContainer = $('#exportExcelContainer');
     if ($exportContainer.length) {
-        $('<button type="button" class="btn btn-sm btn-success export-btn-custom"><i class="bi bi-file-earmark-spreadsheet"></i> Export CSV</button>')
+        $('<button type="button" class="btn btn-outline-success export-btn-custom"><i class="bi bi-download" aria-hidden="true"></i> Export CSV</button>')
             .appendTo($exportContainer)
             .on('click', function() {
+                if (isProjectTransactions) {
+                    const order = table.order().map(function(column) { return {column: column[0], dir: column[1]}; });
+                    window.location.href = @json(route('transactions.export')) + '?' + $.param({project: selectedProject, search: {value: table.search()}, order: order});
+                    return;
+                }
                 var rows = table.rows({ search: 'applied' }).data().toArray();
                 var headers = $('#example thead th').map(function() {
                     return $(this).text().trim();
@@ -506,7 +337,8 @@ $(async function() {
                     return row.filter(function(_, index) {
                         return excludedIndexes.indexOf(index) === -1;
                     }).map(function(cell) {
-                        return '"' + $('<div>').html(cell).text().trim().replace(/"/g, '""') + '"';
+                        var display = cell && typeof cell === 'object' ? cell.display : cell;
+                        return '"' + $('<div>').html(display).text().trim().replace(/"/g, '""') + '"';
                     }).join(',');
                 });
 
@@ -526,9 +358,14 @@ $(async function() {
         updateUI();
     });
 
-    $(document).on('change', '#selectAll', function() {
+    $(document).on('change', '#selectAll, #mobileSelectAll', function() {
         const isChecked = $(this).prop('checked');
-        $('.checkbox-item').prop('checked', isChecked);
+        $(table.rows({page: 'current', search: 'applied'}).nodes()).find('.checkbox-item').prop('checked', isChecked);
+        updateUI();
+    });
+
+    $('#clearTransactionSelection').on('click', function() {
+        $(table.rows().nodes()).find('.checkbox-item').prop('checked', false);
         updateUI();
     });
 
@@ -546,22 +383,20 @@ $(async function() {
     });
 
     function updateUI() {
-        const $checkboxes = $('.checkbox-item');
-        const $checked = $('.checkbox-item:checked');
+        const $checkboxes = $(table.rows({page: 'current', search: 'applied'}).nodes()).find('.checkbox-item');
+        const $checked = $(table.rows().nodes()).find('.checkbox-item:checked');
         const checkedCount = $checked.length;
+        const pageCheckedCount = $checkboxes.filter(':checked').length;
         const totalCount = $checkboxes.length;
-        
-        if (checkedCount > 0) {
-            $('#deleteSelectedBtn').show();
-        } else {
-            $('#deleteSelectedBtn').hide();
-        }
-        
-        const $selectAll = $('#selectAll');
-        if (checkedCount === totalCount && totalCount > 0) {
+
+        $('#transactionSelection').prop('hidden', checkedCount === 0);
+        $('#selectedTransactionCount').text(checkedCount + (checkedCount === 1 ? ' transaction selected' : ' transactions selected'));
+
+        const $selectAll = $('#selectAll, #mobileSelectAll');
+        if (pageCheckedCount === totalCount && totalCount > 0) {
             $selectAll.prop('checked', true);
             $selectAll.prop('indeterminate', false);
-        } else if (checkedCount > 0) {
+        } else if (pageCheckedCount > 0) {
             $selectAll.prop('checked', false);
             $selectAll.prop('indeterminate', true);
         } else {
@@ -640,7 +475,7 @@ $(async function() {
     }
 
     function performBulkDelete() {
-        const selectedIds = $('.checkbox-item:checked').map(function() {
+        const selectedIds = $(table.rows().nodes()).find('.checkbox-item:checked').map(function() {
             return parseInt($(this).data('id'));
         }).get();
 
@@ -719,9 +554,7 @@ $(async function() {
         });
     }
 
-    setTimeout(function() {
-        updateUI();
-    }, 100);
+    updateUI();
 });
 })();
 </script>

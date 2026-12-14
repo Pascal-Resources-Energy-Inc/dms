@@ -19,91 +19,17 @@ class ProvincialDistributorController extends Controller
 {
     public function index(Request $request)
     {
-        $baseQuery = ProvincialDistributor::withoutPersonnel();
-        $totalAds = (clone $baseQuery)->count();
-        $activeAds = (clone $baseQuery)->where('status', 'Active')->count();
-        $inactiveAds = (clone $baseQuery)->where('status', 'Inactive')->count();
-        $totalAwardedAreas = ProvincialDistributorArea::whereIn('provincial_distributor_id', (clone $baseQuery)->select('id'))->count();
+        return app(\App\Services\DistributorDirectory::class)->page($request, true);
+    }
 
-        $regions = (clone $baseQuery)
-            ->whereNotNull('location_region')
-            ->where('location_region', '<>', '')
-            ->distinct()
-            ->orderBy('location_region')
-            ->pluck('location_region');
+    public function datatable(Request $request)
+    {
+        return app(\App\Services\DistributorDirectory::class)->table($request, true);
+    }
 
-        $projectTypes = ProvincialDistributorArea::whereIn('provincial_distributor_id', (clone $baseQuery)->select('id'))
-            ->whereNotNull('project_type')
-            ->where('project_type', '<>', '')
-            ->distinct()
-            ->orderBy('project_type')
-            ->pluck('project_type');
-
-        $ads = ProvincialDistributor::withoutPersonnel()->with([
-                'areas' => function ($query) {
-                    $query->orderBy('project_type')->orderBy('area_name');
-                },
-                'trashedAreas' => function ($query) {
-                    $query->orderByDesc('deleted_at');
-                },
-                'userAds',
-            ])
-            ->when($request->filled('search'), function ($query) use ($request) {
-                $search = trim((string) $request->search);
-                $query->where(function ($inner) use ($search) {
-                    $inner->where('store_code', 'like', '%' . $search . '%')
-                        ->orWhere('name', 'like', '%' . $search . '%')
-                        ->orWhere('business_name', 'like', '%' . $search . '%')
-                        ->orWhere('contact_number', 'like', '%' . $search . '%')
-                        ->orWhere('location_region', 'like', '%' . $search . '%')
-                        ->orWhereHas('areas', function ($areaQuery) use ($search) {
-                            $areaQuery->where('area_name', 'like', '%' . $search . '%')
-                                ->orWhere('project_type', 'like', '%' . $search . '%');
-                        });
-                });
-            })
-            ->when($request->filled('status'), function ($query) use ($request) {
-                $query->where('status', $request->status);
-            })
-            ->when($request->filled('region'), function ($query) use ($request) {
-                $query->where('location_region', $request->region);
-            })
-            ->when($request->filled('project_type'), function ($query) use ($request) {
-                $query->whereHas('areas', function ($areaQuery) use ($request) {
-                    $areaQuery->where('project_type', $request->project_type);
-                });
-            })
-            ->when($request->filled('area'), function ($query) use ($request) {
-                $area = trim((string) $request->area);
-                $query->whereHas('areas', function ($areaQuery) use ($area) {
-                    $areaQuery->where('area_name', 'like', '%' . $area . '%');
-                });
-            })
-            ->orderBy('name')
-            ->paginate(10)
-            ->appends($request->query());
-
-        return view('area_distributor.index', [
-            'ads' => $ads,
-            'activeAds' => $activeAds,
-            'inactiveAds' => $inactiveAds,
-            'totalAds' => $totalAds,
-            'totalAwardedAreas' => $totalAwardedAreas,
-            'regions' => $regions,
-            'projectTypes' => $projectTypes,
-            'centers' => Center::orderBy('name')->get(),
-            'areas' => Area::orderBy('name')->get(),
-            'indexRoute' => 'pds',
-            'viewRoute' => 'pd.view',
-            'storeRoute' => 'pds.store',
-            'updateRoute' => 'pds.update',
-            'destroyRoute' => 'pds.destroy',
-            'updateAreasRoute' => 'pds.areas.update',
-            'distributorTitle' => 'Provincial Distributors',
-            'distributorSingular' => 'Provincial Distributor',
-            'distributorCopy' => 'Manage provincial distributor accounts, business information, and awarded territories.',
-            'showCreateButton' => true,
-        ]);
+    public function directoryModal(Request $request, $id, $modal)
+    {
+        return app(\App\Services\DistributorDirectory::class)->modal($request, true, $id, $modal);
     }
 
     public function store(Request $request)
@@ -382,7 +308,7 @@ class ProvincialDistributorController extends Controller
         AreaAd::withTrashed()->where('ad_id', $legacy->id)->forceDelete();
 
         foreach ($profile->areas()->withTrashed()->get() as $area) {
-            $legacyArea = AreaAd::create([
+            $legacyArea = AreaAd::create(array_merge([
                 'ad_id' => $legacy->id,
                 'ad_user_id' => $profile->user_id,
                 'project_type' => $area->project_type,
@@ -394,7 +320,7 @@ class ProvincialDistributorController extends Controller
                 'offer_sheet_path' => $area->offer_sheet_path,
                 'offer_sheet_name' => $area->offer_sheet_name,
                 'user_role' => User::ROLE_PROVINCIAL_DISTRIBUTOR,
-            ]);
+            ], isset($area->nature_of_business) ? ['nature_of_business' => $area->nature_of_business] : []));
             if ($area->deleted_at) {
                 $legacyArea->deleted_at = $area->deleted_at;
                 $legacyArea->save();

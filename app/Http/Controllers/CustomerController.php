@@ -7,6 +7,7 @@ use App\TransactionDetail;
 use Illuminate\Http\Request;
 use App\Client;
 use App\Center;
+use App\Services\CustomerDirectory;
 use RealRashid\SweetAlert\Facades\Alert;
 use GuzzleHttp\Client as GuzzleClient;
 use Illuminate\Support\Facades\DB;
@@ -15,115 +16,33 @@ use Illuminate\Validation\Rule;
 
 class CustomerController extends Controller
 {
-    //
     public function index(Request $request)
     {
-        if ($this->isDistributor()) {
-            return $this->myCustomers($request);
-        }
-        $isAdmin = auth()->user()->role === 'Admin';
-        $centers = Center::get();
-        $stoves = Stove::where('client_id',null)->get();
-        $adminCrmCustomers = collect();
-        $adminCrm2Customers = collect();
-        $regularCustomers = collect();
-
-        if ($isAdmin) {
-            $adminCrmCustomers = $this->crmClients('admin_crms', 'Project Rise');
-            $adminCrm2Customers = $this->crmClients('admin_crms2', 'Project Genesis');
-            $regularCustomers = Client::with(['transactions', 'serial'])
-                ->get()
-                ->map(function ($customer) {
-                    $customer->source = 'Regular';
-                    $customer->source_label = 'Regular';
-                    $this->applyLocalCustomerPoints($customer);
-
-                    return $customer;
-                });
-
-            $customers = $adminCrmCustomers
-                ->merge($adminCrm2Customers)
-                ->merge($regularCustomers)
-                ->values();
-        } else {
-            $customers = Client::with(['transactions', 'serial'])->get()
-                ->map(function ($customer) {
-                    $this->applyLocalCustomerPoints($customer);
-
-                    return $customer;
-                });
-        }
-
-        $currentUser = auth()->user();
-        $showCustomerFullName = $currentUser ? $currentUser->canViewCustomerFullNames() : false;
-        $customers = $customers->map(function ($customer) use ($currentUser) {
-            $customer->display_name = $currentUser
-                ? $currentUser->customerNameForDisplay($customer->name ?? '-')
-                : '-';
-
-            return $customer;
-        });
-        
-        $activeCustomers = $customers->filter(function ($customer) {
-            return strcasecmp((string) $customer->status, 'Active') === 0;
-        })->count();
-
-        $inactiveCustomers = $customers->filter(function ($customer) {
-            return strcasecmp((string) $customer->status, 'Inactive') === 0;
-        })->count();
-
-        return view('customers',
-            array(
-                'stoves' => $stoves,
-                'customers' => $customers,
-                'adminCrmCustomers' => $adminCrmCustomers,
-                'adminCrm2Customers' => $adminCrm2Customers,
-                'regularCustomers' => $regularCustomers,
-                'centers' => $centers,
-                'activeCustomers' => $activeCustomers,
-                'inactiveCustomers' => $inactiveCustomers,
-                'showCustomerFullName' => $showCustomerFullName,
-            )
-        );
+        return $this->customerDirectoryPage();
     }
 
     public function myCustomers(Request $request)
     {
         abort_unless($this->isDistributor(), 403);
+        return $this->customerDirectoryPage();
+    }
 
-        $areaNames = $this->customerAreaNames();
-        $regularCustomers = $this->scopeCustomerAreas(Client::with(['transactions', 'serial']), 'area', $areaNames)
-            ->orderBy('name')->get()->map(function ($customer) {
-                $customer->source = 'Regular';
-                $this->applyLocalCustomerPoints($customer);
-                return $customer;
-            });
-        $adminCrmCustomers = $this->crmClients('admin_crms', 'Project Rise', $areaNames);
-        $adminCrm2Customers = $this->crmClients('admin_crms2', 'Project Genesis', $areaNames);
-        // Use a base collection: different databases can contain the same customer ID.
-        $customers = collect($regularCustomers->all())->merge($adminCrmCustomers)->merge($adminCrm2Customers)
-            ->sortBy('name')->values()->map(function ($customer) {
-                $customer->display_name = auth()->user()->customerNameForDisplay($customer->name ?? '-');
-                return $customer;
-            });
-
-        return view('customers', [
-            'customers' => $customers,
-            'regularCustomers' => $regularCustomers,
-            'adminCrmCustomers' => $adminCrmCustomers,
-            'adminCrm2Customers' => $adminCrm2Customers,
-            'activeCustomers' => $customers->filter(function ($customer) {
-                return strcasecmp((string) $customer->status, 'Active') === 0;
-            })->count(),
-            'inactiveCustomers' => $customers->filter(function ($customer) {
-                return strcasecmp((string) $customer->status, 'Inactive') === 0;
-            })->count(),
+    private function customerDirectoryPage()
+    {
+        $areas = $this->isDistributor() ? $this->customerAreaNames() : null;
+        $directory = new CustomerDirectory;
+        return view('customers', array_merge($directory->summary(auth()->user(), $areas), [
             'stoves' => Stove::whereNull('client_id')->get(),
             'centers' => Center::orderBy('name')->get(),
-            'customerAreaNames' => $areaNames,
-            'isDistributorCustomerPage' => true,
+            'customerAreaNames' => $areas ?: [],
+            'isDistributorCustomerPage' => $areas !== null,
             'showCustomerFullName' => auth()->user()->canViewCustomerFullNames(),
-        ]);
+        ]));
+    }
+
+    public function datatable(Request $request)
+    {
+        return (new CustomerDirectory)->data($request, $this->isDistributor() ? $this->customerAreaNames() : null);
     }
 
     private function isDistributor()
@@ -185,69 +104,6 @@ class CustomerController extends Controller
                 });
             })],
         ], ['area.in' => 'Select one of your awarded areas.']);
-    }
-
-    private function crmClients($connection, $label, array $areaNames = null)
-    {
-        if ($areaNames === []) {
-            return collect();
-        }
-        try {
-            $schema = DB::connection($connection)->getSchemaBuilder();
-            $table = $this->crmClientTable($connection);
-
-            if (! $table) {
-                return collect();
-            }
-
-            $query = DB::connection($connection)->table($table)
-                ->select($table . '.*');
-
-            if ($areaNames !== null) {
-                // A project without customer area data cannot be safely included.
-                if (!$schema->hasColumn($table, 'area')) {
-                    return collect();
-                }
-                $this->scopeCustomerAreas($query, $table . '.area', $areaNames);
-            }
-
-            if (
-                $schema->hasTable('stoves') &&
-                $schema->hasColumn($table, 'serial_number') &&
-                $schema->hasColumn('stoves', 'id') &&
-                $schema->hasColumn('stoves', 'serial_number')
-            ) {
-                $stoveSelects = [
-                    'stoves.serial_number as stove_serial_number',
-                ];
-
-                if ($schema->hasColumn('stoves', 'remarks')) {
-                    $stoveSelects[] = 'stoves.remarks as stove_remarks';
-                }
-
-                $query->leftJoin('stoves', $table . '.serial_number', '=', 'stoves.id')
-                    ->addSelect($stoveSelects);
-            }
-
-            if ($schema->hasColumn($table, 'deleted_at')) {
-                $query->whereNull('deleted_at');
-            }
-
-            if ($schema->hasColumn($table, 'id')) {
-                $query->orderByDesc('id');
-            } elseif ($schema->hasColumn($table, 'created_at')) {
-                $query->orderByDesc('created_at');
-            }
-
-            return $query->get()->map(function ($client) use ($connection, $label) {
-                $client = $this->normalizeCrmClient($client, $connection, $label);
-                $this->applyCrmCustomerPoints($client, $connection);
-
-                return $client;
-            });
-        } catch (\Exception $exception) {
-            return collect();
-        }
     }
 
     private function crmClientTable($connection)
@@ -312,50 +168,6 @@ class CustomerController extends Controller
         $client->serial_number = $client->serial->serial_number ?: '-';
 
         return $client;
-    }
-
-    private function applyLocalCustomerPoints($customer)
-    {
-        $customer->total_points = (float) $customer->transactions->sum('points_client');
-    }
-
-    private function applyCrmCustomerPoints($customer, $connection)
-    {
-        $totalPoints = $this->crmCustomerPointsSum($connection, $customer);
-
-        $customer->total_points = $totalPoints;
-        $customer->transactions = collect([(object) ['points_client' => $totalPoints]]);
-    }
-
-    private function crmCustomerPointsSum($connection, $customer)
-    {
-        try {
-            $schema = DB::connection($connection)->getSchemaBuilder();
-
-            if (!$schema->hasTable('transaction_details')) {
-                return 0;
-            }
-
-            $pointsColumn = collect(['points_client', 'customer_points', 'points', 'total_points'])
-                ->first(function ($column) use ($schema) {
-                    return $schema->hasColumn('transaction_details', $column);
-                });
-
-            if (!$pointsColumn) {
-                return 0;
-            }
-
-            $query = DB::connection($connection)->table('transaction_details');
-            $this->scopeCrmCustomerTransactions($query, $schema, $customer);
-
-            if ($schema->hasColumn('transaction_details', 'deleted_at')) {
-                $query->whereNull('deleted_at');
-            }
-
-            return (float) $query->sum($pointsColumn);
-        } catch (\Exception $exception) {
-            return 0;
-        }
     }
 
     private function scopeCrmCustomerTransactions($query, $schema, $customer)
