@@ -8,6 +8,7 @@ use App\Client;
 use App\Dealer;
 use App\MegaDealer;
 use App\AreaAd;
+use App\Services\TransactionProjects;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 
@@ -18,6 +19,24 @@ class TransactionController extends Controller
 
     public function index(Request $request)
     {
+        $projects = new TransactionProjects;
+        $selectedProject = $projects->selected($request);
+        $projectTabs = auth()->user()->role === 'Admin' ? $projects->tabs() : [];
+        if ($selectedProject !== 'Regular') {
+            $projectLoadError = false;
+            try {
+                $summary = $projects->summary($selectedProject);
+            } catch (\Exception $exception) {
+                report($exception);
+                $projectLoadError = true;
+                $summary = ['total' => 0, 'sales' => 0, 'qty' => 0, 'points' => 0];
+            }
+            return view('transactions', [
+                'transactions' => collect(), 'items' => collect(), 'customers' => collect(), 'dealers' => collect(),
+                'selectedProject' => $selectedProject, 'projectTabs' => $projectTabs,
+                'transactionSummary' => $summary, 'projectLoadError' => $projectLoadError,
+            ]);
+        }
         $customers = Client::where('status', 'Active')->whereHas('serial')->get();
         $items = Item::get();
         $dealers = Dealer::get();
@@ -25,11 +44,11 @@ class TransactionController extends Controller
         //  dd(auth()->user());
         if(auth()->user()->role == "Admin")
         {
-            $transactions = TransactionDetail::get();
+            $transactions = TransactionDetail::with(['dealer', 'customer'])->get();
         }
         elseif(auth()->user()->role == "Dealer")
         {
-            $transactions = TransactionDetail::where('dealer_id',auth()->user()->id)->get();
+            $transactions = TransactionDetail::with(['dealer', 'customer'])->where('dealer_id',auth()->user()->id)->get();
         }
         return view('transactions',
             array(
@@ -37,8 +56,29 @@ class TransactionController extends Controller
                 'items' => $items,
                 'customers' => $customers,
                 'dealers' => $dealers,
+                'selectedProject' => $selectedProject,
+                'projectTabs' => $projectTabs,
             )
         );
+    }
+
+    public function projectData(Request $request)
+    {
+        $projects = new TransactionProjects;
+        abort_unless(isset(TransactionProjects::CONNECTIONS[$projects->selected($request)]), 422);
+        try {
+            return $projects->data($request);
+        } catch (\Exception $exception) {
+            report($exception);
+            return response()->json(['error' => 'Unable to load transactions. Please try again.'], 503);
+        }
+    }
+
+    public function projectExport(Request $request)
+    {
+        $projects = new TransactionProjects;
+        abort_unless(isset(TransactionProjects::CONNECTIONS[$projects->selected($request)]), 422);
+        return $projects->export($request);
     }
 
     public function adTransactions(Request $request)

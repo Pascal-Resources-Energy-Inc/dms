@@ -21,6 +21,7 @@ class AreaAd extends Model implements Auditable
         'package_amount',
         'business_name',
         'business_type',
+        'nature_of_business',
         'offer_sheet_path',
         'offer_sheet_name',
         'user_role',

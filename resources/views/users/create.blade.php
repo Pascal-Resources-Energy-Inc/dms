@@ -655,17 +655,17 @@
                                         <span>Same as main business name</span>
                                     </label>
                                 </div>
-                                <div class="area-distributor-detail new-user-area-business-type">
-                                    <label class="form-label" data-label-for="area_business_type">Business type</label>
-                                    <select class="form-select" data-area-field="area_business_type">
-                                        <option value="">Select business type</option>
-                                        @foreach(\App\Services\DistributorProjectAreas::BUSINESS_TYPES as $areaBusinessType)
-                                            <option value="{{ $areaBusinessType }}">{{ $areaBusinessType }}</option>
+                                <div class="area-distributor-detail new-user-area-nature">
+                                    <label class="form-label" data-label-for="area_nature_of_business">Nature of business</label>
+                                    <select class="form-select" data-area-field="area_nature_of_business">
+                                        <option value="">Select nature of business</option>
+                                        @foreach(config('distributors.natures_of_business') as $areaNature)
+                                            <option value="{{ $areaNature }}">{{ $areaNature }}</option>
                                         @endforeach
                                     </select>
-                                    <label class="new-user-same-business" data-label-for="area_same_business_type">
-                                        <input type="checkbox" data-area-field="area_same_business_type" value="1" checked>
-                                        <span>Same as main business type</span>
+                                    <label class="new-user-same-business" data-label-for="area_same_nature_of_business">
+                                        <input type="checkbox" data-area-field="area_same_nature_of_business" value="1" checked>
+                                        <span>Same as main nature of business</span>
                                     </label>
                                 </div>
                                 <div class="area-distributor-detail new-user-area-offer">
@@ -720,7 +720,7 @@
     #new_users .new-user-area-grid { display: grid; grid-template-columns: minmax(0, 2fr) minmax(0, 1fr) minmax(0, 1fr); gap: 18px 16px; }
     #new_users .new-user-area-grid > div { min-width: 0; }
     #new_users .new-user-area-business { grid-column: 1; }
-    #new_users .new-user-area-business-type { grid-column: 2 / -1; }
+    #new_users .new-user-area-nature { grid-column: 2 / -1; }
     #new_users .new-user-area-offer { grid-column: 1 / -1; }
     #new_users .new-user-area-grid .form-label { display: block; color: #243e58; font-weight: 600; font-size: 13px; margin-bottom: 7px; }
     #new_users .new-user-area-grid .form-control, #new_users .new-user-area-grid .form-select, #new_users .new-user-area-grid .input-group-text { min-height: 42px; border-color: #cbd8e6; border-radius: 7px; }
@@ -734,7 +734,7 @@
     #new_users .new-user-same-business input { width: 17px; height: 17px; flex-shrink: 0; accent-color: #1263ad; }
     @media (max-width: 767.98px) {
         #new_users .new-user-area-grid { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); }
-        #new_users .new-user-area-grid .project-area, #new_users .new-user-area-business, #new_users .new-user-area-business-type, #new_users .new-user-area-offer { grid-column: 1 / -1; }
+        #new_users .new-user-area-grid .project-area, #new_users .new-user-area-business, #new_users .new-user-area-nature, #new_users .new-user-area-offer { grid-column: 1 / -1; }
         #new_users .new-user-awards-heading { align-items: flex-start; flex-wrap: wrap; padding: 14px; }
         #new_users #projectRows { padding: 10px; }
         #new_users .new-user-area-card { padding: 14px; }

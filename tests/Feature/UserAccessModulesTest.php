@@ -30,7 +30,7 @@ class UserAccessModulesTest extends TestCase
         $user = $this->personnel(['products' => ['catalog' => ['view']],
             'customers' => ['records' => ['view', 'edit']],
             'dealers' => ['records' => [], 'mega' => ['view']], 'purchase_orders' => ['adpo' => []]], $role);
-        foreach (['products', 'my-customers', 'client.view', 'customer.update', 'md-ads'] as $route) {
+        foreach (['products', 'customers.data', 'my-customers', 'client.view', 'customer.update', 'md-ads'] as $route) {
             $this->assertTrue($this->allowed($user, $route), $route);
         }
         foreach (['products.store', 'products.update', 'products.destroy', 'saveCustomer', 'dealer-ads',

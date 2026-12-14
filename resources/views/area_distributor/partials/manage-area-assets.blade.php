@@ -31,7 +31,7 @@
     .manage-area-row label { display: block; margin-bottom: 6px; color: #30475e; font-size: 13px; font-weight: 600; }
     .manage-area-row small { display: block; margin-top: 6px; color: var(--ma-muted); font-size: 12px; line-height: 1.5; }
     .manage-area-row label small { display: inline; font-weight: 400; }
-    .manage-area-row .form-control, .manage-area-row .form-select { width: 100%; min-width: 0; min-height: 42px; font-size: 13px; border: 1px solid #bdcddd; border-radius: 6px; margin: 0; background-color: #fff; }
+    .manage-area-row .form-control, .manage-area-row .form-select { width: 100%; min-width: 0; font-size: 13px; border: 1px solid #bdcddd; border-radius: 6px; margin: 0; background-color: #fff; }
     .manage-area-row input[readonly], .manage-area-row select:disabled { background-color: #f3f6f9; color: #5a6f84; }
     .manage-area-row .manage-area-check { display: flex; align-items: flex-start; gap: 8px; margin: 9px 0 0; font-size: 12px; font-weight: 400; line-height: 1.5; cursor: pointer; }
     .manage-area-check input { width: 16px; height: 16px; flex: 0 0 16px; margin-top: 1px; accent-color: #1766a6; }

@@ -63,6 +63,8 @@ Route::post('/surveys', 'SurveyController@store')->name('surveys.store');
 
 Route::get('/home', 'HomeController@index')->name('home');
 Route::get('/transactions','TransactionController@index')->name('transactions');
+Route::get('/transactions/data', 'TransactionController@projectData')->name('transactions.data');
+Route::get('/transactions/export', 'TransactionController@projectExport')->name('transactions.export');
 Route::get('/ad-transactions','TransactionController@adTransactions')->name('ad-transactions');
 Route::get('/customer-ads','TransactionController@customerAds')->name('customer-ads');
 Route::delete('/transactions/{id}', 'TransactionController@destroy')->name('transactions.destroy');
@@ -146,6 +148,8 @@ Route::post('admin-privillege/{id}', 'EditUserController@updatePrivilege')->name
 
 // Area Distributor
 Route::get('/ads','AreaDistributorController@index')->name('ads');
+Route::get('/ads/data', 'AreaDistributorController@datatable')->name('ads.data');
+Route::get('/ads/{id}/modal/{modal}', 'AreaDistributorController@directoryModal')->name('ads.modal');
 Route::get('view-ad/{id}', 'AreaDistributorController@view')->name('ad.view');
 Route::post('/new-ad','AreaDistributorController@store')->name('new-ad');
 Route::put('edit-ads/{id}', 'AreaDistributorController@update')->name('edit-ads');
@@ -156,6 +160,8 @@ Route::get('ad/{id}/areas/{area}/offer-sheet', 'DistributorOfferSheetController@
 
 // Provincial Distributor
 Route::get('/pds','ProvincialDistributorController@index')->name('pds');
+Route::get('/pds/data', 'ProvincialDistributorController@datatable')->name('pds.data');
+Route::get('/pds/{id}/modal/{modal}', 'ProvincialDistributorController@directoryModal')->name('pds.modal');
 Route::get('/pds/{id}', 'ProvincialDistributorController@view')->name('pd.view');
 Route::post('/pds', 'ProvincialDistributorController@store')->name('pds.store');
 Route::put('/pds/{id}', 'ProvincialDistributorController@update')->name('pds.update');
@@ -219,6 +225,7 @@ Route::post('/mega-dealer/update/{id}', 'DealerController@updateMegaDealer')->na
 Route::get('/get-zipcode1', [DealerController::class, 'getZipCode1']);
 
 Route::get('/customers','CustomerController@index')->name('customers');
+Route::get('/customers/data', 'CustomerController@datatable')->name('customers.data');
 Route::get('/my-customers', 'CustomerController@myCustomers')->name('my-customers');
 Route::get('/customer','CustomerController@view')->name('customer');
 Route::get('/dashboard-customer','CustomerController@show')->name('customer');

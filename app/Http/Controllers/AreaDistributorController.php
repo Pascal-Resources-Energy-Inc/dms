@@ -28,139 +28,17 @@ class AreaDistributorController extends Controller
 
     public function index(Request $request)
     {
-        $centers = Center::orderBy('name')->get();
-        $areas = Area::orderBy('name')->get();
+        return app(\App\Services\DistributorDirectory::class)->page($request, false);
+    }
 
-        $user = $request->user();
-        $isProvincialDistributor = $user && $user->role === User::ROLE_PROVINCIAL_DISTRIBUTOR;
-        $provincialDistributorAreas = collect();
+    public function datatable(Request $request)
+    {
+        return app(\App\Services\DistributorDirectory::class)->table($request, false);
+    }
 
-        if ($isProvincialDistributor && $user->ad) {
-            $provincialDistributorAreas = $user->ad->areas()
-                ->whereNotNull('area_name')
-                ->where('area_name', '<>', '')
-                ->pluck('area_name')
-                ->unique()
-                ->values();
-        }
-
-        $limitToProvincialDistributorAreas = function ($query) use ($isProvincialDistributor, $provincialDistributorAreas) {
-            if (!$isProvincialDistributor) {
-                return;
-            }
-
-            if ($provincialDistributorAreas->isEmpty()) {
-                $query->whereRaw('1 = 0');
-
-                return;
-            }
-
-            $query->whereHas('areas', function ($areaQuery) use ($provincialDistributorAreas) {
-                $areaQuery->whereIn('area_name', $provincialDistributorAreas);
-            });
-        };
-
-        $baseQuery = AreaDistributor::withoutPersonnel()->whereHas('userAds', function ($query) {
-            $query->where('role', 'Area Distributor');
-        });
-        $limitToProvincialDistributorAreas($baseQuery);
-
-        $totalAds = (clone $baseQuery)->count();
-        $activeAds = (clone $baseQuery)->where('status', 'Active')->count();
-        $inactiveAds = (clone $baseQuery)->where('status', 'Inactive')->count();
-        $totalAwardedAreas = AreaAd::whereIn('ad_id', (clone $baseQuery)->select('id'))
-            ->when($isProvincialDistributor, function ($query) use ($provincialDistributorAreas) {
-                $query->whereIn('area_name', $provincialDistributorAreas);
-            })
-            ->count();
-
-        $regions = (clone $baseQuery)
-            ->whereNotNull('location_region')
-            ->where('location_region', '<>', '')
-            ->distinct()
-            ->orderBy('location_region')
-            ->pluck('location_region');
-
-        $projectTypes = AreaAd::whereIn('ad_id', (clone $baseQuery)->select('id'))
-            ->when($isProvincialDistributor, function ($query) use ($provincialDistributorAreas) {
-                $query->whereIn('area_name', $provincialDistributorAreas);
-            })
-            ->whereNotNull('project_type')
-            ->where('project_type', '<>', '')
-            ->distinct()
-            ->orderBy('project_type')
-            ->pluck('project_type');
-
-        $adsQuery = AreaDistributor::withoutPersonnel()->with(['areas' => function ($query) use ($isProvincialDistributor, $provincialDistributorAreas) {
-                $query->when($isProvincialDistributor, function ($areaQuery) use ($provincialDistributorAreas) {
-                    $areaQuery->whereIn('area_name', $provincialDistributorAreas);
-                })->orderBy('project_type')->orderBy('area_name');
-            }, 'trashedAreas' => function ($query) use ($isProvincialDistributor, $provincialDistributorAreas) {
-                $query->when($isProvincialDistributor, function ($areaQuery) use ($provincialDistributorAreas) {
-                    $areaQuery->whereIn('area_name', $provincialDistributorAreas);
-                })->orderByDesc('deleted_at');
-            }, 'userAds'])
-            ->whereHas('userAds', function ($q) {
-                $q->where('role', 'Area Distributor');
-            });
-
-        $limitToProvincialDistributorAreas($adsQuery);
-
-        $ads = $adsQuery
-            ->when($request->filled('search'), function ($query) use ($request, $isProvincialDistributor, $provincialDistributorAreas) {
-                $search = trim($request->search);
-                $query->where(function ($inner) use ($search, $isProvincialDistributor, $provincialDistributorAreas) {
-                    $inner->where('store_code', 'like', '%' . $search . '%')
-                        ->orWhere('name', 'like', '%' . $search . '%')
-                        ->orWhere('business_name', 'like', '%' . $search . '%')
-                        ->orWhere('contact_number', 'like', '%' . $search . '%')
-                        ->orWhere('location_region', 'like', '%' . $search . '%')
-                        ->orWhereHas('areas', function ($areaQuery) use ($search, $isProvincialDistributor, $provincialDistributorAreas) {
-                            $areaQuery->when($isProvincialDistributor, function ($visibleAreaQuery) use ($provincialDistributorAreas) {
-                                $visibleAreaQuery->whereIn('area_name', $provincialDistributorAreas);
-                            })->where(function ($matchingAreaQuery) use ($search) {
-                                $matchingAreaQuery->where('area_name', 'like', '%' . $search . '%')
-                                    ->orWhere('project_type', 'like', '%' . $search . '%');
-                            });
-                        });
-                });
-            })
-            ->when($request->filled('status'), function ($query) use ($request) {
-                $query->where('status', $request->status);
-            })
-            ->when($request->filled('region'), function ($query) use ($request) {
-                $query->where('location_region', $request->region);
-            })
-            ->when($request->filled('project_type'), function ($query) use ($request, $isProvincialDistributor, $provincialDistributorAreas) {
-                $query->whereHas('areas', function ($areaQuery) use ($request, $isProvincialDistributor, $provincialDistributorAreas) {
-                    $areaQuery->when($isProvincialDistributor, function ($visibleAreaQuery) use ($provincialDistributorAreas) {
-                        $visibleAreaQuery->whereIn('area_name', $provincialDistributorAreas);
-                    })->where('project_type', $request->project_type);
-                });
-            })
-            ->when($request->filled('area'), function ($query) use ($request, $isProvincialDistributor, $provincialDistributorAreas) {
-                $area = trim($request->area);
-                $query->whereHas('areas', function ($areaQuery) use ($area, $isProvincialDistributor, $provincialDistributorAreas) {
-                    $areaQuery->when($isProvincialDistributor, function ($visibleAreaQuery) use ($provincialDistributorAreas) {
-                        $visibleAreaQuery->whereIn('area_name', $provincialDistributorAreas);
-                    })->where('area_name', 'like', '%' . $area . '%');
-                });
-            })
-            ->orderBy('name')
-            ->paginate(10)
-            ->appends($request->query());
-
-        return view('area_distributor.index', [
-            'ads' => $ads,
-            'activeAds' => $activeAds,
-            'inactiveAds' => $inactiveAds,
-            'totalAds' => $totalAds,
-            'totalAwardedAreas' => $totalAwardedAreas,
-            'regions' => $regions,
-            'projectTypes' => $projectTypes,
-            'centers' => $centers,
-            'areas' => $areas
-        ]);
+    public function directoryModal(Request $request, $id, $modal)
+    {
+        return app(\App\Services\DistributorDirectory::class)->modal($request, false, $id, $modal);
     }
 
     /**

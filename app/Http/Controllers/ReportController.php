@@ -2730,6 +2730,9 @@ class ReportController extends Controller
         $businessName = $schema->hasColumn('ad_areas', 'business_name')
             ? "COALESCE(NULLIF(TRIM(ad_areas.business_name), ''), awarded_ad.business_name)" : 'awarded_ad.business_name';
         $natureOfBusiness = $schema->hasColumn('area_distributors', 'nature_of_business') ? 'awarded_ad.nature_of_business' : 'NULL';
+        if ($schema->hasColumn('ad_areas', 'nature_of_business')) {
+            $natureOfBusiness = "COALESCE(NULLIF(TRIM(ad_areas.nature_of_business), ''), {$natureOfBusiness})";
+        }
         $profileBusinessType = $schema->hasColumn('area_distributors', 'business_type') ? 'awarded_ad.business_type' : 'NULL';
         $businessType = $schema->hasColumn('ad_areas', 'business_type')
             ? "COALESCE(NULLIF(TRIM(ad_areas.business_type), ''), {$profileBusinessType})" : $profileBusinessType;

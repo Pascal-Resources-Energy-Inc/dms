@@ -1166,6 +1166,7 @@
         const areaSelect = $('#area_name');
         const businessName = $('#business_name');
         const businessType = $('#business_type');
+        const natureOfBusiness = $('#nature_of_business');
         const distributorBusinessTypes = @json(\App\Services\DistributorProjectAreas::BUSINESS_TYPES);
         const otherBusinessTypes = businessType.find('option[value!=""]').map(function () { return this.value; }).get();
         let businessTypeGroup = 'other';
@@ -1313,12 +1314,12 @@
             if (same) $name.val(businessName.val());
         }
 
-        function syncAreaBusinessType($row) {
+        function syncAreaNatureOfBusiness($row) {
             const isDistributor = ['Provincial Distributor', 'Area Distributor'].includes(roleFilter.val());
-            const same = $row.find('[data-area-field="area_same_business_type"]').prop('checked');
-            const $type = $row.find('[data-area-field="area_business_type"]');
-            $type.prop('disabled', !isDistributor || same);
-            if (same) $type.val(businessType.val() || '');
+            const same = $row.find('[data-area-field="area_same_nature_of_business"]').prop('checked');
+            const $nature = $row.find('[data-area-field="area_nature_of_business"]');
+            $nature.prop('disabled', !isDistributor || same);
+            if (same) $nature.val(natureOfBusiness.val() || '');
         }
 
         function refreshAreaDetails() {
@@ -1341,7 +1342,7 @@
                 $row.find('.area-distributor-detail').toggle(isDistributor).find('input, select').prop('disabled', !isDistributor);
                 $row.find('[data-area-field="area_business_name"]').prop('required', isDistributor);
                 syncAreaBusinessName($row);
-                syncAreaBusinessType($row);
+                syncAreaNatureOfBusiness($row);
             });
         }
 
@@ -1357,16 +1358,16 @@
         businessName.on('input change', function () {
             projectRows.find('.project-row').each(function () { syncAreaBusinessName($(this)); });
         });
-        projectRows.on('change', '[data-area-field="area_same_business_type"]', function () {
+        projectRows.on('change', '[data-area-field="area_same_nature_of_business"]', function () {
             const $row = $(this).closest('.project-row');
-            const $type = $row.find('[data-area-field="area_business_type"]');
-            if (this.checked) $type.data('custom-business-type', $type.val());
-            else $type.val($type.data('custom-business-type') || '');
-            syncAreaBusinessType($row);
-            if (!this.checked) $type.trigger('focus');
+            const $nature = $row.find('[data-area-field="area_nature_of_business"]');
+            if (this.checked) $nature.data('custom-nature-of-business', $nature.val());
+            else $nature.val($nature.data('custom-nature-of-business') || '');
+            syncAreaNatureOfBusiness($row);
+            if (!this.checked) $nature.trigger('focus');
         });
-        businessType.on('change', function () {
-            projectRows.find('.project-row').each(function () { syncAreaBusinessType($(this)); });
+        natureOfBusiness.on('change', function () {
+            projectRows.find('.project-row').each(function () { syncAreaNatureOfBusiness($(this)); });
         });
         projectRows.on('change', '[data-area-field="area_offer_sheet"]', function () {
             this.setCustomValidity(this.files[0] && this.files[0].size > 10 * 1024 * 1024
