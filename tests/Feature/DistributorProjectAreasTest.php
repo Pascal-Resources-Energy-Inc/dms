@@ -28,6 +28,7 @@ class DistributorProjectAreasTest extends TestCase
             Schema::create($tableName, function (Blueprint $table) {
                 $table->increments('id'); $table->unsignedInteger('user_id');
                 $table->string('name')->nullable(); $table->string('contract_attachments')->nullable(); $table->string('business_name')->nullable();
+                $table->string('nature_of_business')->nullable();
                 $table->timestamps(); $table->softDeletes();
             });
         }
@@ -37,7 +38,7 @@ class DistributorProjectAreasTest extends TestCase
                 $table->unsignedInteger('user_id')->nullable(); $table->unsignedInteger('ad_user_id')->nullable();
                 $table->string('area_name'); $table->string('project_type')->nullable(); $table->string('user_role')->nullable();
                 $table->date('joining_date')->nullable(); $table->decimal('package_amount', 12, 2)->nullable();
-                foreach (['business_name', 'business_type', 'offer_sheet_path', 'offer_sheet_name'] as $column) $table->string($column)->nullable();
+                foreach (['business_name', 'business_type', 'nature_of_business', 'offer_sheet_path', 'offer_sheet_name'] as $column) $table->string($column)->nullable();
                 $table->timestamps(); $table->softDeletes();
             });
         }
@@ -197,9 +198,9 @@ class DistributorProjectAreasTest extends TestCase
         $profile = $this->profile($class);
         $profile->business_type = 'Corporation';
         $profile->nature_of_business = 'LPG TRADING';
-        $this->award($profile, 'Area A')->update(['business_type' => 'Corporation']);
-        $this->award($profile, 'Area B', 'Regular')->update(['package_amount' => 0]);
-        $this->award($profile, 'Area C', 'Project Rise')->update(['package_amount' => null]);
+        $this->award($profile, 'Area A')->update(['business_type' => 'Corporation', 'nature_of_business' => 'LPG TRADING']);
+        $this->award($profile, 'Area B', 'Regular')->update(['package_amount' => 0, 'nature_of_business' => 'BAKERY']);
+        $this->award($profile, 'Area C', 'Project Rise')->update(['package_amount' => null, 'nature_of_business' => 'GROCERY']);
         $user = new User; $user->type = '["Regular"]';
         $profile->setRelation('userAds', $user);
         $profile->load('areas', 'trashedAreas');
@@ -212,8 +213,11 @@ class DistributorProjectAreasTest extends TestCase
         $xpath = new \DOMXPath($dom);
         $this->assertSame('Corporation', $xpath->query('//select[@name="business_type"]/option[@selected]')->item(0)->getAttribute('value'));
         $this->assertSame('LPG TRADING', $xpath->query('//select[@name="nature_of_business"]/option[@selected]')->item(0)->getAttribute('value'));
-        $this->assertSame(1, $xpath->query('//input[contains(@class,"ad-row-same-business-type") and @checked]')->length);
-        $this->assertSame(1, $xpath->query('//select[contains(@class,"ad-row-business-type") and @disabled]')->length);
+        $this->assertSame(0, $xpath->query('//*[contains(@class,"ad-row-business-type")]')->length);
+        $this->assertSame(1, $xpath->query('//input[contains(@class,"ad-row-same-nature") and @checked]')->length);
+        $this->assertSame(1, $xpath->query('//select[contains(@class,"ad-row-nature-of-business") and @disabled]')->length);
+        $selectedNatures = $xpath->query('//select[contains(@class,"ad-row-nature-of-business")]/option[@selected]');
+        $this->assertSame(['LPG TRADING', 'BAKERY', 'GROCERY'], array_map(function ($option) { return $option->getAttribute('value'); }, iterator_to_array($selectedNatures)));
         $this->assertSame(3, $xpath->query('//*[@data-project-row]')->length);
         $this->assertSame(1, $xpath->query('//input[contains(@class,"ad-row-project-value") and @value="Regular"]')->length);
         $this->assertSame(1, $xpath->query('//input[contains(@class,"ad-row-project-value") and @value="Project Rise"]')->length);
@@ -240,7 +244,7 @@ class DistributorProjectAreasTest extends TestCase
         session()->flashInput([
             'distributor_form' => $class.':'.$profile->id,
             'nature_of_business' => 'HARDWARE & CONSTRUCTION SUPPLY',
-            'rows' => [['id' => $award->id, 'area_name' => 'Area A', 'package_amount' => '4321.09', 'business_name' => 'Restored Area Business', 'business_type' => 'Nonprofit', 'same_business_name' => '0']],
+            'rows' => [['id' => $award->id, 'area_name' => 'Area A', 'package_amount' => '4321.09', 'business_name' => 'Restored Area Business', 'nature_of_business' => 'BAKERY', 'same_nature_of_business' => '0', 'same_business_name' => '0']],
         ]);
         $html = view('area_distributor.edit', ['ad' => $profile, 'areas' => collect(), 'centers' => collect(), 'errors' => new ViewErrorBag])->render();
         $dom = new \DOMDocument; @$dom->loadHTML('<?xml encoding="UTF-8">'.$html);
@@ -249,24 +253,40 @@ class DistributorProjectAreasTest extends TestCase
         $xpath = new \DOMXPath($dom);
         $this->assertSame('Restored Area Business', $xpath->query('//input[contains(@class,"ad-row-business-name")]')->item(0)->getAttribute('value'));
         $this->assertSame('HARDWARE & CONSTRUCTION SUPPLY', $xpath->query('//select[@name="nature_of_business"]/option[@selected]')->item(0)->getAttribute('value'));
-        $this->assertSame('Nonprofit', $xpath->query('//select[contains(@class,"ad-row-business-type")]/option[@selected]')->item(0)->getAttribute('value'));
+        $this->assertSame('BAKERY', $xpath->query('//select[contains(@class,"ad-row-nature-of-business")]/option[@selected]')->item(0)->getAttribute('value'));
+        $this->assertFalse($xpath->query('//input[contains(@class,"ad-row-same-nature")]')->item(0)->hasAttribute('checked'));
         $this->assertSame('1234.50', $award->fresh()->package_amount);
     }
 
     /** @dataProvider distributorTypes */
-    public function test_edit_form_restores_checked_business_type_after_validation_error($class)
+    public function test_edit_form_restores_checked_nature_after_validation_error($class)
     {
         $profile = $this->profile($class); $award = $this->award($profile, 'Area A');
         $profile->setRelation('userAds', new User)->load('areas', 'trashedAreas');
         app('request')->setLaravelSession(app('session.store'));
         session()->flashInput([
-            'distributor_form' => $class.':'.$profile->id, 'business_type' => 'Partnership',
-            'rows' => [['id' => $award->id, 'area_name' => 'Area A', 'same_business_type' => '1']],
+            'distributor_form' => $class.':'.$profile->id, 'nature_of_business' => 'GROCERY',
+            'rows' => [['id' => $award->id, 'area_name' => 'Area A', 'same_nature_of_business' => '1']],
         ]);
         $html = view('area_distributor.edit', ['ad' => $profile, 'areas' => collect(), 'centers' => collect(), 'errors' => new ViewErrorBag])->render();
         $dom = new \DOMDocument; @$dom->loadHTML('<?xml encoding="UTF-8">'.$html); $xpath = new \DOMXPath($dom);
-        $this->assertSame('Partnership', $xpath->query('//select[contains(@class,"ad-row-business-type")]/option[@selected]')->item(0)->getAttribute('value'));
-        $this->assertTrue($xpath->query('//input[contains(@class,"ad-row-same-business-type")]')->item(0)->hasAttribute('checked'));
-        $this->assertTrue($xpath->query('//select[contains(@class,"ad-row-business-type")]')->item(0)->hasAttribute('disabled'));
+        $this->assertSame('GROCERY', $xpath->query('//select[contains(@class,"ad-row-nature-of-business")]/option[@selected]')->item(0)->getAttribute('value'));
+        $this->assertTrue($xpath->query('//input[contains(@class,"ad-row-same-nature")]')->item(0)->hasAttribute('checked'));
+        $this->assertTrue($xpath->query('//select[contains(@class,"ad-row-nature-of-business")]')->item(0)->hasAttribute('disabled'));
+    }
+
+    /** @dataProvider distributorTypes */
+    public function test_nature_can_be_cleared_or_omitted_without_changing_other_saved_area_details($class)
+    {
+        $profile = $this->profile($class);
+        $area = $this->award($profile, 'Area A');
+        $area->update(['nature_of_business' => 'BAKERY', 'business_type' => 'Corporation', 'business_name' => 'Branch']);
+        $this->saveAreas($profile, ['rows' => [['id' => $area->id, 'area_name' => 'Area A']]]);
+        $this->assertSame('BAKERY', $area->fresh()->nature_of_business);
+        $this->saveAreas($profile, ['rows' => [['id' => $area->id, 'area_name' => 'Area A', 'same_nature_of_business' => '0', 'nature_of_business' => '']]]);
+        $this->assertNull($area->fresh()->nature_of_business);
+        $this->assertSame('Corporation', $area->fresh()->business_type);
+        $this->assertSame('Branch', $area->fresh()->business_name);
+        $this->assertSame('1234.50', $area->fresh()->package_amount);
     }
 }

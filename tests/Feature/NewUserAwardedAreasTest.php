@@ -670,6 +670,105 @@ class NewUserAwardedAreasTest extends TestCase
     }
 
     /** @dataProvider roles */
+    public function test_manage_nature_fields_save_and_reopen_main_and_custom_values($role, $profileClass)
+    {
+        $this->postJson('/new-user', $this->input($role, ['type' => []]))->assertStatus(201);
+        $profile = $profileClass::firstOrFail();
+        $first = $profile->areas->first();
+        $second = $profile->areas->last();
+        // A disabled copied select is omitted by the browser; the flag uses the saved main value.
+        $this->postJson($this->manageUrl($profile), ['nature_of_business' => 'BAKERY', 'rows' => [
+            ['id' => $first->id, 'area_name' => $first->area_name, 'same_nature_of_business' => '1'],
+            ['id' => $second->id, 'area_name' => $second->area_name,
+                'same_nature_of_business' => '0', 'nature_of_business' => 'GROCERY'],
+            ['area_name' => 'Area C', 'same_business_name' => '1', 'same_nature_of_business' => '1'],
+        ]])->assertOk()->assertJson(['status' => true]);
+        $this->assertSame('LPG TRADING', $first->fresh()->nature_of_business);
+        $this->assertSame('GROCERY', $second->fresh()->nature_of_business);
+        $this->assertSame('LPG TRADING', $profile->areas()->where('area_name', 'Area C')->firstOrFail()->nature_of_business);
+        $this->assertSame('Sole Proprietorship', $first->fresh()->business_type);
+        $this->assertSame('Limited Liability Company (LLC)', $second->fresh()->business_type);
+
+        $xpath = $this->manageNatureFields($profile);
+        $this->assertSame(3, $xpath->query('//select[contains(@class,"manage-area-business-nature")]')->length);
+        foreach ([0 => 'LPG TRADING', 1 => 'GROCERY', 2 => 'LPG TRADING'] as $index => $nature) {
+            $select = $xpath->query('//select[@name="rows['.$index.'][nature_of_business]"]')->item(0);
+            $this->assertSame($nature, $xpath->query('option[@selected]', $select)->item(0)->getAttribute('value'));
+            $checkbox = $xpath->query('//input[@name="rows['.$index.'][same_nature_of_business]"][@type="checkbox"]')->item(0);
+            $this->assertSame($index !== 1, $checkbox->hasAttribute('checked'));
+            $this->assertSame($index !== 1, $select->hasAttribute('disabled'));
+            $this->assertSame(config('distributors.natures_of_business'), array_map(function ($option) {
+                return $option->getAttribute('value');
+            }, iterator_to_array($xpath->query('option[@value!=""]', $select))));
+        }
+        // An omitted field preserves its value; explicitly clearing a custom value is supported.
+        $this->postJson($this->manageUrl($profile), ['rows' => [
+            ['id' => $first->id, 'area_name' => $first->area_name],
+            ['id' => $second->id, 'area_name' => $second->area_name,
+                'same_nature_of_business' => '0', 'nature_of_business' => ''],
+        ]])->assertOk();
+        $this->assertSame('LPG TRADING', $first->fresh()->nature_of_business);
+        $this->assertNull($second->fresh()->nature_of_business);
+    }
+
+    /** @dataProvider roles */
+    public function test_manage_legacy_areas_inherit_main_nature_and_allow_custom_when_main_is_missing($role, $profileClass)
+    {
+        $this->postJson('/new-user', $this->input($role, ['type' => []]))->assertStatus(201);
+        $profile = $profileClass::firstOrFail();
+        $area = $profile->areas->first();
+        $this->assertNull($area->nature_of_business);
+        $xpath = $this->manageNatureFields($profile);
+        $this->assertSame(2, $xpath->query('//input[contains(@class,"manage-area-same-nature")][@checked]')->length);
+        $profile->update(['nature_of_business' => null]);
+        $area->update(['nature_of_business' => 'BAKERY']);
+        $xpath = $this->manageNatureFields($profile);
+        $this->assertSame(2, $xpath->query('//input[contains(@class,"manage-area-same-nature")][@disabled][not(@checked)]')->length);
+        $this->assertSame(2, $xpath->query('//select[contains(@class,"manage-area-business-nature")][not(@disabled)]')->length);
+        $this->assertSame('BAKERY', $xpath->query('//select[@name="rows[0][nature_of_business]"]/option[@selected]')->item(0)->getAttribute('value'));
+        $this->postJson($this->manageUrl($profile), ['rows' => [['id' => $area->id, 'area_name' => $area->area_name,
+            'same_nature_of_business' => '0', 'nature_of_business' => 'GROCERY STORE']]])->assertOk();
+        $this->assertSame('GROCERY STORE', $area->fresh()->nature_of_business);
+    }
+
+    /** @dataProvider roles */
+    public function test_manage_rejects_invalid_natures_or_copy_flags_without_changing_areas($role, $profileClass)
+    {
+        $this->postJson('/new-user', $this->input($role, ['type' => []]))->assertStatus(201);
+        $profile = $profileClass::firstOrFail();
+        $area = $profile->areas->first();
+        foreach ([['nature_of_business' => 'Corporation'], ['same_nature_of_business' => 'invalid']] as $invalid) {
+            $this->postJson($this->manageUrl($profile), ['rows' => [array_merge([
+                'id' => $area->id, 'area_name' => $area->area_name, 'package_amount' => '999',
+            ], $invalid)]])->assertStatus(422)->assertJsonValidationErrors('rows.0.'.key($invalid));
+        }
+        $profile->update(['nature_of_business' => null]);
+        $this->postJson($this->manageUrl($profile), ['nature_of_business' => 'BAKERY', 'rows' => [[
+            'id' => $area->id, 'area_name' => $area->area_name, 'same_nature_of_business' => '1',
+        ]]])->assertStatus(422)->assertJsonValidationErrors('nature_of_business');
+        $this->assertNull($area->fresh()->nature_of_business);
+        $this->assertSame('4500.50', $area->fresh()->package_amount);
+        $this->assertSame(2, $profile->areas()->count());
+    }
+
+    private function manageNatureFields($profile)
+    {
+        $html = view('area_distributor.manage_areas', [
+            'ad' => $profile->fresh()->load('areas'), 'areas' => \App\Area::all(), 'deferDistributorAssets' => true,
+            'updateAreasRoute' => $profile instanceof ProvincialDistributor ? 'pds.areas.update' : 'update.areas',
+        ])->render();
+        $this->assertContains('Same as main nature of business', $html);
+        $this->assertNotContains('[business_type]', $html);
+        $this->assertNotContains('[same_business_type]', $html);
+        $dom = new \DOMDocument; @$dom->loadHTML('<?xml encoding="UTF-8">'.$html);
+        $xpath = new \DOMXPath($dom);
+        $this->assertSame(1, $xpath->query('//template//select[@name="rows[__INDEX__][nature_of_business]"]')->length);
+        $this->assertSame(1, $xpath->query('//template//input[@name="rows[__INDEX__][same_nature_of_business]"][@type="checkbox"]')->length);
+        foreach (iterator_to_array($dom->getElementsByTagName('template')) as $template) $template->parentNode->removeChild($template);
+        return new \DOMXPath($dom);
+    }
+
+    /** @dataProvider roles */
     public function test_manage_saves_business_details_files_and_preserves_omitted_areas($role, $profileClass)
     {
         $this->postJson('/new-user', $this->input($role, ['type' => []]))->assertStatus(201);
@@ -677,16 +776,18 @@ class NewUserAwardedAreasTest extends TestCase
         $first = $profile->areas->first();
         $second = $profile->areas->last();
         $this->post($this->manageUrl($profile), [
-            'business_name' => 'Forged main name', 'business_type' => 'Nonprofit',
+            'business_name' => 'Forged main name', 'business_type' => 'Nonprofit', 'nature_of_business' => 'BAKERY',
             'rows' => [5 => ['id' => $first->id, 'area_name' => $first->area_name, 'project_type' => 'Project Genesis',
                 'package_amount' => '5500.75', 'joining_date' => '2026-01-01',
-                'same_business_name' => '1', 'same_business_type' => '1',
+                'same_business_name' => '1', 'same_business_type' => '1', 'same_nature_of_business' => '1',
                 'offer_sheet' => UploadedFile::fake()->create('offer.pdf', 20)],
-                9 => ['area_name' => 'Area C', 'business_name' => 'Custom business', 'business_type' => 'Cooperative', 'package_amount' => '0']],
+                9 => ['area_name' => 'Area C', 'business_name' => 'Custom business', 'business_type' => 'Cooperative', 'nature_of_business' => 'GROCERY', 'package_amount' => '0']],
         ], ['Accept' => 'application/json'])->assertOk()->assertJson(['status' => true]);
         $saved = $first->fresh();
         $this->assertSame('Main Business', $saved->business_name);
         $this->assertSame('Sole Proprietorship', $saved->business_type);
+        $this->assertSame('LPG TRADING', $saved->nature_of_business);
+        $this->assertSame('LPG TRADING', $profile->fresh()->nature_of_business);
         $this->assertSame('5500.75', $saved->package_amount);
         $this->assertNull($saved->project_type);
         Storage::disk('local')->assertExists($saved->offer_sheet_path);
@@ -695,6 +796,7 @@ class NewUserAwardedAreasTest extends TestCase
         $this->assertSame('Second Business', $second->fresh()->business_name);
         $added = $profile->areas()->where('area_name', 'Area C')->firstOrFail();
         $this->assertSame('Cooperative', $added->business_type);
+        $this->assertSame('GROCERY', $added->nature_of_business);
         $this->assertSame('Custom business', $added->business_name);
         $this->assertSame('0.00', $added->package_amount);
 
@@ -1026,6 +1128,74 @@ class NewUserAwardedAreasTest extends TestCase
                 $this->assertSame($expectedName, AreaDistributor::where('user_id', $profile->user_id)->firstOrFail()->name);
             }
         }
+    }
+
+    /** @dataProvider roles */
+    public function test_edit_round_trips_per_area_nature_and_copies_current_main_nature($role, $profileClass)
+    {
+        $this->postJson('/new-user', $this->input($role, [
+            'area_same_nature_of_business' => [0 => '1', 2 => '0'],
+            'area_nature_of_business' => [2 => 'GROCERY'],
+        ]))->assertStatus(201);
+        $profile = $profileClass::firstOrFail();
+        $first = $profile->areas()->where('area_name', 'Area A')->where('project_type', 'Regular')->firstOrFail();
+        $second = $profile->areas()->where('area_name', 'Area B')->where('project_type', 'Regular')->firstOrFail();
+        $omitted = $profile->areas()->where('area_name', 'Area A')->where('project_type', 'Project Rise')->firstOrFail();
+        $rows = [
+            0 => ['id' => $first->id, 'area_name' => $first->area_name, 'same_nature_of_business' => '1'],
+            2 => ['id' => $second->id, 'area_name' => $second->area_name, 'same_nature_of_business' => '0', 'nature_of_business' => 'BAKERY'],
+            9 => ['area_name' => 'Area C', 'same_nature_of_business' => '1', 'nature_of_business' => 'GROCERY'],
+        ];
+        $this->postJson($this->editUrl($profile), array_replace($this->editInput($profile, $rows), ['nature_of_business' => 'FLOWER SHOP']))
+            ->assertOk()->assertJson(['success' => true]);
+        $this->assertSame('FLOWER SHOP', $profile->fresh()->nature_of_business);
+        $this->assertSame('FLOWER SHOP', $first->fresh()->nature_of_business);
+        $this->assertSame('BAKERY', $second->fresh()->nature_of_business);
+        $this->assertSame('LPG TRADING', $omitted->fresh()->nature_of_business);
+        $this->assertSame('FLOWER SHOP', $profile->areas()->where('area_name', 'Area C')->firstOrFail()->nature_of_business);
+        $this->assertSame('4500.50', $first->fresh()->package_amount);
+        $this->assertSame('Sole Proprietorship', $first->fresh()->business_type);
+        $this->assertCount(5, $profile->areas()->get());
+        if ($profile instanceof ProvincialDistributor) {
+            $legacy = AreaDistributor::where('user_id', $profile->user_id)->firstOrFail();
+            $this->assertSame('BAKERY', $legacy->areas()->where('area_name', 'Area B')->where('project_type', 'Regular')->firstOrFail()->nature_of_business);
+        }
+        $profile = $profile->fresh(['areas', 'trashedAreas', 'userAds']);
+        $html = view('area_distributor.edit', ['ad' => $profile, 'areas' => \App\Area::all(), 'centers' => collect(),
+            'errors' => new \Illuminate\Support\ViewErrorBag, 'updateRoute' => $profile instanceof ProvincialDistributor ? 'pds.update' : 'edit-ads'])->render();
+        $dom = new \DOMDocument; @$dom->loadHTML('<?xml encoding="UTF-8">'.$html);
+        foreach (iterator_to_array($dom->getElementsByTagName('template')) as $template) $template->parentNode->removeChild($template);
+        $xpath = new \DOMXPath($dom);
+        $firstRow = '//*[@data-project-row][input[@class="ad-row-id"][@value="'.$first->id.'"]]';
+        $secondRow = '//*[@data-project-row][input[@class="ad-row-id"][@value="'.$second->id.'"]]';
+        $this->assertSame('FLOWER SHOP', $xpath->query($firstRow.'//select[contains(@class,"ad-row-nature-of-business")]/option[@selected]')->item(0)->getAttribute('value'));
+        $this->assertTrue($xpath->query($firstRow.'//input[contains(@class,"ad-row-same-nature")]')->item(0)->hasAttribute('checked'));
+        $this->assertSame('BAKERY', $xpath->query($secondRow.'//select[contains(@class,"ad-row-nature-of-business")]/option[@selected]')->item(0)->getAttribute('value'));
+        $this->assertFalse($xpath->query($secondRow.'//input[contains(@class,"ad-row-same-nature")]')->item(0)->hasAttribute('checked'));
+        $this->assertSame(0, $xpath->query('//*[@data-project-row]//select[contains(@name,"[business_type]")]')->length);
+    }
+
+    /** @dataProvider roles */
+    public function test_edit_rejects_invalid_area_nature_and_copy_flags_before_writes($role, $profileClass)
+    {
+        $this->postJson('/new-user', $this->input($role, ['area_same_nature_of_business' => [0 => '1', 2 => '1']]))->assertStatus(201);
+        $profile = $profileClass::firstOrFail(); $area = $profile->areas->first();
+        foreach ([
+            [['nature_of_business' => 'Corporation'], 'rows.0.nature_of_business'],
+            [['nature_of_business' => ['BAKERY']], 'rows.0.nature_of_business'],
+            [['same_nature_of_business' => 'invalid'], 'rows.0.same_nature_of_business'],
+        ] as $case) {
+            $row = $case[0] + ['id' => $area->id, 'area_name' => $area->area_name];
+            $this->postJson($this->editUrl($profile), $this->editInput($profile, [$row]))
+                ->assertStatus(422)->assertJsonValidationErrors([$case[1]]);
+            $this->assertSame('LPG TRADING', $area->fresh()->nature_of_business);
+            $this->assertSame('LPG TRADING', $profile->fresh()->nature_of_business);
+            $this->assertSame(4, $profile->areas()->count());
+        }
+        $this->postJson($this->editUrl($profile), array_replace($this->editInput($profile, [
+            ['id' => $area->id, 'area_name' => $area->area_name, 'same_nature_of_business' => '1'],
+        ]), ['nature_of_business' => '']))->assertStatus(422)->assertJsonValidationErrors(['nature_of_business']);
+        $this->assertSame('LPG TRADING', $area->fresh()->nature_of_business);
     }
 
     public function test_provincial_distributor_edit_rejects_missing_or_invalid_split_names()

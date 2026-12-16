@@ -1,7 +1,7 @@
 @php
-    $manageBusinessTypes = \App\Services\DistributorProjectAreas::BUSINESS_TYPES;
+    $manageNatures = config('distributors.natures_of_business', []);
     $manageMainName = trim((string) $ad->business_name);
-    $manageMainType = (string) $ad->business_type;
+    $manageMainNature = (string) $ad->nature_of_business;
     $manageOfferRoute = $ad instanceof \App\ProvincialDistributor ? 'pds.areas.offer-sheet' : 'ad.areas.offer-sheet';
 @endphp
 <div class="modal fade manage-area-modal" id="manageAreaModal-{{ $ad->id }}" tabindex="-1" aria-labelledby="manageAreaTitle-{{ $ad->id }}" aria-hidden="true">
@@ -9,7 +9,7 @@
         <div class="modal-content manage-area-shell">
             <form id="areaForm-{{ $ad->id }}" class="manage-area-form" method="POST" enctype="multipart/form-data"
                   action="{{ route($updateAreasRoute ?? 'update.areas', $ad->id) }}"
-                  data-main-name="{{ $manageMainName }}" data-main-type="{{ $manageMainType }}" data-today="{{ now()->format('Y-m-d') }}">
+                  data-main-name="{{ $manageMainName }}" data-main-nature="{{ $manageMainNature }}" data-today="{{ now()->format('Y-m-d') }}">
                 @csrf
                 <div class="modal-header manage-area-header">
                     <div><h4 class="modal-title" id="manageAreaTitle-{{ $ad->id }}">Manage Awarded Areas</h4><p>{{ $ad->name }}</p></div>
@@ -21,7 +21,7 @@
                         <div><strong>Awarded areas <span class="manage-area-count">{{ $ad->areas->count() }}</span></strong><p>Manage business details and documents for each area.</p></div>
                         <button type="button" class="btn btn-outline-primary manage-area-add"><span aria-hidden="true">+</span> Add area</button>
                     </div>
-                    <div class="manage-area-main"><span>Main business: <strong>{{ $manageMainName ?: 'Not set' }}</strong></span><span>Business type: <strong>{{ $manageMainType ?: 'Not set' }}</strong></span></div>
+                    <div class="manage-area-main"><span>Main business: <strong>{{ $manageMainName ?: 'Not set' }}</strong></span><span>Nature of business: <strong>{{ $manageMainNature ?: 'Not set' }}</strong></span></div>
                     <div class="manage-area-rows">
                         @foreach($ad->areas as $index => $area)
                             @include('area_distributor.partials.manage-area-row', ['manageIndex' => $index, 'manageArea' => $area])

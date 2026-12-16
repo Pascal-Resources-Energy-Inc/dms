@@ -29,6 +29,7 @@ class ManageDistributorAreas
             'rows' => $rows,
             'business_name' => $profile->business_name,
             'business_type' => $profile->business_type,
+            'nature_of_business' => $profile->nature_of_business,
         ]);
         $changes = app(DistributorProjectAreas::class)->validate($request, $profile);
 

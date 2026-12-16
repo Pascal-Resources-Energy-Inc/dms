@@ -118,7 +118,7 @@
             var input = row.querySelector('.manage-area-business-' + kind);
             if (checkbox.checked) {
                 input.dataset.customValue = input.value;
-                input.value = kind === 'name' ? form.dataset.mainName : form.dataset.mainType;
+                input.value = kind === 'name' ? form.dataset.mainName : form.dataset.mainNature;
             } else input.value = input.dataset.customValue || '';
             if (kind === 'name') input.readOnly = checkbox.checked;
             else input.disabled = checkbox.checked;
@@ -138,8 +138,8 @@
             if ($.fn.select2) $(row).find('.manage-area-select').select2('open');
             else row.querySelector('.manage-area-select').focus();
         });
-        $(document).on('change', '.manage-area-same-name, .manage-area-same-type', function () {
-            copyBusiness(this.closest('.manage-area-row'), this.classList.contains('manage-area-same-name') ? 'name' : 'type');
+        $(document).on('change', '.manage-area-same-name, .manage-area-same-nature', function () {
+            copyBusiness(this.closest('.manage-area-row'), this.classList.contains('manage-area-same-name') ? 'name' : 'nature');
         });
         $(document).on('change', '.manage-area-select', function () {
             var row = this.closest('.manage-area-row');
