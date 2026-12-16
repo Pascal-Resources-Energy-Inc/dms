@@ -26,7 +26,7 @@
                                 ? (array) old('type', [])
                                 : \App\Services\DistributorProjectAreas::projectTags($profileUser);
                             $projectAreaRows = $restoreProjectAreas
-                                ? collect(old('rows', []))->filter(function ($row) { return is_array($row); })->map(function ($row) { return (object) array_merge(['id' => null, 'project_type' => null, 'area_name' => '', 'joining_date' => null, 'package_amount' => null, 'business_name' => null, 'business_type' => null], $row); })->values()
+                                ? collect(old('rows', []))->filter(function ($row) { return is_array($row); })->map(function ($row) { return (object) array_merge(['id' => null, 'project_type' => null, 'area_name' => '', 'joining_date' => null, 'package_amount' => null, 'business_name' => null, 'business_type' => null, 'nature_of_business' => null], $row); })->values()
                                 : $ad->areas->values();
                             $profileNameParts = preg_split('/\s+/', trim((string) $ad->name), 3);
                             $profileFirstName = optional($profileUser)->first_name ?: ($profileNameParts[0] ?? '');
@@ -391,7 +391,7 @@
                                 <template id="ad-area-row-template-{{ $ad->id }}">
                                     @include('area_distributor.partials.awarded-area-row', [
                                         'areaIndex' => '__INDEX__', 'restoreProjectAreas' => false,
-                                        'area' => (object) ['id' => null, 'project_type' => null, 'area_name' => '', 'joining_date' => null, 'package_amount' => null, 'business_name' => null, 'business_type' => null],
+                                        'area' => (object) ['id' => null, 'project_type' => null, 'area_name' => '', 'joining_date' => null, 'package_amount' => null, 'business_name' => null, 'business_type' => null, 'nature_of_business' => null],
                                     ])
                                 </template>
                                 <div id="projectRowsEmpty-{{ $ad->id }}" class="ad-project-empty">
@@ -568,7 +568,7 @@
     #edit_area_distributor-{{ $ad->id }} .ad-area-heading .ad-remove-project-row { width: auto; padding: 7px 10px; gap: 6px; font-size: 12px; }
     #edit_area_distributor-{{ $ad->id }} .ad-area-fields { display: grid; grid-template-columns: minmax(0, 2fr) minmax(0, 1fr) minmax(0, 1fr); gap: 18px 16px; }
     #edit_area_distributor-{{ $ad->id }} .ad-area-fields > div { min-width: 0; }
-    #edit_area_distributor-{{ $ad->id }} .ad-area-business-type { grid-column: 2 / -1; }
+    #edit_area_distributor-{{ $ad->id }} .ad-area-nature { grid-column: 2 / -1; }
     #edit_area_distributor-{{ $ad->id }} .ad-area-offer { grid-column: 1 / -1; padding-top: 16px; border-top: 1px solid #e1e8f0; }
     #edit_area_distributor-{{ $ad->id }} .ad-area-fields .form-control, #edit_area_distributor-{{ $ad->id }} .ad-area-fields .form-select { min-height: 42px; max-width: 100%; }
     #edit_area_distributor-{{ $ad->id }} .ad-area-fields input[readonly], #edit_area_distributor-{{ $ad->id }} .ad-area-fields select:disabled { background-color: #f3f7fb; color: #566b80; opacity: 1; }
@@ -578,7 +578,7 @@
     #edit_area_distributor-{{ $ad->id }} .ad-area-current-file { display: flex; gap: 8px; align-items: center; margin-bottom: 10px; overflow-wrap: anywhere; font-size: 13px; }
     @media (max-width: 767.98px) {
         #edit_area_distributor-{{ $ad->id }} .ad-area-fields { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); }
-        #edit_area_distributor-{{ $ad->id }} .ad-area-selection, #edit_area_distributor-{{ $ad->id }} .ad-area-business, #edit_area_distributor-{{ $ad->id }} .ad-area-business-type { grid-column: 1 / -1; }
+        #edit_area_distributor-{{ $ad->id }} .ad-area-selection, #edit_area_distributor-{{ $ad->id }} .ad-area-business, #edit_area_distributor-{{ $ad->id }} .ad-area-nature { grid-column: 1 / -1; }
     }
     @media (max-width: 399.98px) {
         #edit_area_distributor-{{ $ad->id }} .ad-area-fields { grid-template-columns: minmax(0, 1fr); }
@@ -1142,22 +1142,25 @@
         }
 
         const mainBusinessName = modal.querySelector('[name="business_name"]');
-        const mainBusinessType = modal.querySelector('[name="business_type"]');
-        const areaBusinessTypes = @json(\App\Services\DistributorProjectAreas::BUSINESS_TYPES);
-        function syncAreaBusinessType(row) {
-            const checkbox = row.querySelector('.ad-row-same-business-type');
-            const select = row.querySelector('.ad-row-business-type');
-            if (!checkbox || !select || !mainBusinessType) return;
-            const validType = areaBusinessTypes.includes(mainBusinessType.value);
+        const mainNatureOfBusiness = modal.querySelector('[name="nature_of_business"]');
+        const areaNaturesOfBusiness = @json(config('distributors.natures_of_business'));
+        function syncAreaNatureOfBusiness(row) {
+            const checkbox = row.querySelector('.ad-row-same-nature');
+            const select = row.querySelector('.ad-row-nature-of-business');
+            if (!checkbox || !select || !mainNatureOfBusiness) return;
+            const validNature = areaNaturesOfBusiness.includes(mainNatureOfBusiness.value);
             select.disabled = checkbox.checked;
-            if (checkbox.checked) select.value = validType ? mainBusinessType.value : '';
-            checkbox.setCustomValidity(checkbox.checked && !validType
-                ? 'Select a main business type from the six available types above, or uncheck this box to choose a type for this area.' : '');
+            if (checkbox.checked) select.value = validNature ? mainNatureOfBusiness.value : '';
+            checkbox.setCustomValidity(checkbox.checked && !validNature
+                ? 'Select the main nature of business above, or uncheck this box to choose a nature of business for this area.' : '');
         }
-        if (mainBusinessType) {
-            mainBusinessType.addEventListener('change', () => {
-                modal.querySelectorAll('[data-project-row]').forEach(syncAreaBusinessType);
-            });
+        if (mainNatureOfBusiness) {
+            const syncAreaNatures = () => modal.querySelectorAll('[data-project-row]').forEach(syncAreaNatureOfBusiness);
+            if (window.jQuery) {
+                window.jQuery(mainNatureOfBusiness).on('change.distributorAreaNature', syncAreaNatures);
+            } else {
+                mainNatureOfBusiness.addEventListener('change', syncAreaNatures);
+            }
         }
         function syncAreaBusinessName(row) {
             const checkbox = row.querySelector('.ad-row-same-business');
@@ -1172,12 +1175,12 @@
             });
         }
         modal.addEventListener('change', event => {
-            if (event.target.matches('.ad-row-same-business-type')) {
+            if (event.target.matches('.ad-row-same-nature')) {
                 const row = event.target.closest('[data-project-row]');
-                const select = row.querySelector('.ad-row-business-type');
-                if (event.target.checked) select.dataset.customBusinessType = select.value;
-                else select.value = select.dataset.customBusinessType || '';
-                syncAreaBusinessType(row);
+                const select = row.querySelector('.ad-row-nature-of-business');
+                if (event.target.checked) select.dataset.customNatureOfBusiness = select.value;
+                else select.value = select.dataset.customNatureOfBusiness || '';
+                syncAreaNatureOfBusiness(row);
                 if (!event.target.checked) select.focus();
                 else event.target.reportValidity();
             }
@@ -1227,9 +1230,9 @@
                 });
             });
             syncAreaBusinessName(template);
-            // The template was rendered with the saved profile; use the currently selected main type.
-            template.querySelector('.ad-row-same-business-type').checked = areaBusinessTypes.includes(mainBusinessType.value);
-            syncAreaBusinessType(template);
+            // New areas inherit the current main nature, including unsaved changes.
+            template.querySelector('.ad-row-same-nature').checked = true;
+            syncAreaNatureOfBusiness(template);
 
             container.appendChild(template);
             initializeDynamicSelects(template);
@@ -1638,7 +1641,7 @@
         });
 
         syncProjectAreaVisibility();
-        modal.querySelectorAll('[data-project-row]').forEach(syncAreaBusinessType);
+        modal.querySelectorAll('[data-project-row]').forEach(syncAreaNatureOfBusiness);
 
         @if($restoreProjectAreas && $errors->any())
         window.addEventListener('load', function () {
@@ -1659,7 +1662,7 @@
                 updateFullAddress();
                 syncDeliveryAddress();
                 modal.querySelectorAll('[data-project-row]').forEach(syncAreaBusinessName);
-                modal.querySelectorAll('[data-project-row]').forEach(syncAreaBusinessType);
+                modal.querySelectorAll('[data-project-row]').forEach(syncAreaNatureOfBusiness);
                 if (!form.reportValidity()) return;
                 const panel = modal.querySelector('.ad-edit-errors');
                 const list = panel.querySelector('ul');

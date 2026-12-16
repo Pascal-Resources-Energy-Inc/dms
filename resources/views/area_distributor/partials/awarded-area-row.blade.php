@@ -5,12 +5,11 @@
     $sameBusinessName = $restoreProjectAreas
         ? filter_var($area->same_business_name ?? false, FILTER_VALIDATE_BOOLEAN)
         : (!$area->business_name || $area->business_name === $mainBusinessName);
-    $mainBusinessType = $restoreProjectAreas ? old('business_type', $ad->business_type) : $ad->business_type;
-    $sameBusinessType = $restoreProjectAreas
-        ? filter_var($area->same_business_type ?? false, FILTER_VALIDATE_BOOLEAN)
-        : (in_array($mainBusinessType, \App\Services\DistributorProjectAreas::BUSINESS_TYPES, true)
-            && (!$area->id || ($area->business_type ?? null) === $mainBusinessType));
-    $areaBusinessType = $sameBusinessType ? $mainBusinessType : ($area->business_type ?? null);
+    $mainNatureOfBusiness = $restoreProjectAreas ? old('nature_of_business', $ad->nature_of_business) : $ad->nature_of_business;
+    $sameNatureOfBusiness = $restoreProjectAreas
+        ? filter_var($area->same_nature_of_business ?? false, FILTER_VALIDATE_BOOLEAN)
+        : (!$area->id || blank($area->nature_of_business ?? null) || $area->nature_of_business === $mainNatureOfBusiness);
+    $areaNatureOfBusiness = $sameNatureOfBusiness ? $mainNatureOfBusiness : ($area->nature_of_business ?? null);
     $offerSheetPath = optional($savedArea)->offer_sheet_path;
     $offerSheetName = optional($savedArea)->offer_sheet_name;
 @endphp
@@ -51,18 +50,18 @@
                 <span>Same as main business name</span>
             </label>
         </div>
-        <div class="ad-area-business-type">
-            <label class="form-label" for="ad_area_type_{{ $ad->id }}_{{ $areaIndex }}">Business type</label>
-            <select class="form-select ad-row-business-type" id="ad_area_type_{{ $ad->id }}_{{ $areaIndex }}" name="rows[{{ $areaIndex }}][business_type]" @if($sameBusinessType) disabled @endif>
-                <option value="">Select business type</option>
-                @foreach(\App\Services\DistributorProjectAreas::BUSINESS_TYPES as $businessType)
-                    <option value="{{ $businessType }}" {{ $areaBusinessType === $businessType ? 'selected' : '' }}>{{ $businessType }}</option>
+        <div class="ad-area-nature">
+            <label class="form-label" for="ad_area_nature_{{ $ad->id }}_{{ $areaIndex }}">Nature of business</label>
+            <select class="form-select ad-row-nature-of-business" id="ad_area_nature_{{ $ad->id }}_{{ $areaIndex }}" name="rows[{{ $areaIndex }}][nature_of_business]" @if($sameNatureOfBusiness) disabled @endif>
+                <option value="">Select nature of business</option>
+                @foreach(config('distributors.natures_of_business') as $nature)
+                    <option value="{{ $nature }}" {{ $areaNatureOfBusiness === $nature ? 'selected' : '' }}>{{ $nature }}</option>
                 @endforeach
             </select>
-            <input type="hidden" name="rows[{{ $areaIndex }}][same_business_type]" value="0">
-            <label class="ad-area-same-name" for="ad_area_same_type_{{ $ad->id }}_{{ $areaIndex }}">
-                <input type="checkbox" class="ad-row-same-business-type" id="ad_area_same_type_{{ $ad->id }}_{{ $areaIndex }}" name="rows[{{ $areaIndex }}][same_business_type]" value="1" @if($sameBusinessType) checked @endif>
-                <span>Same as main business type</span>
+            <input type="hidden" name="rows[{{ $areaIndex }}][same_nature_of_business]" value="0">
+            <label class="ad-area-same-name" for="ad_area_same_nature_{{ $ad->id }}_{{ $areaIndex }}">
+                <input type="checkbox" class="ad-row-same-nature" id="ad_area_same_nature_{{ $ad->id }}_{{ $areaIndex }}" name="rows[{{ $areaIndex }}][same_nature_of_business]" value="1" @if($sameNatureOfBusiness) checked @endif>
+                <span>Same as main nature of business</span>
             </label>
         </div>
         <div class="ad-area-offer">

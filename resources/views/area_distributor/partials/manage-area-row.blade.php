@@ -3,9 +3,10 @@
     $manageId = optional($manageArea)->id;
     $manageAreaName = trim((string) optional($manageArea)->area_name);
     $manageName = optional($manageArea)->business_name;
-    $manageType = optional($manageArea)->business_type;
+    $manageNature = optional($manageArea)->nature_of_business;
     $manageSameName = $manageMainName !== '' && (!$manageName || $manageName === $manageMainName);
-    $manageSameType = in_array($manageMainType, $manageBusinessTypes, true) && (!$manageArea || $manageType === $manageMainType);
+    $manageHasMainNature = in_array($manageMainNature, $manageNatures, true);
+    $manageSameNature = $manageHasMainNature && (!$manageArea || blank($manageNature) || $manageNature === $manageMainNature);
     $manageOptionNames = $areas->pluck('name')->map(function ($name) { return trim((string) $name); })->unique();
 @endphp
 <section class="manage-area-row" data-area-id="{{ $manageId }}">
@@ -33,14 +34,14 @@
                 <input type="hidden" name="rows[{{ $manageIndex }}][same_business_name]" value="0">
                 <label class="manage-area-check" for="{{ $managePrefix }}-same-name"><input id="{{ $managePrefix }}-same-name" type="checkbox" class="manage-area-same-name" name="rows[{{ $manageIndex }}][same_business_name]" value="1" {{ $manageSameName ? 'checked' : '' }} {{ $manageMainName === '' ? 'disabled' : '' }}>Same as main business name</label>
             </div>
-            <div><label for="{{ $managePrefix }}-type">Business type</label>
-                <select id="{{ $managePrefix }}-type" class="form-select manage-area-business-type" name="rows[{{ $manageIndex }}][business_type]" data-custom-value="{{ $manageType }}" {{ $manageSameType ? 'disabled' : '' }}>
-                    <option value="">Select business type</option>
-                    @foreach($manageBusinessTypes as $businessType)<option value="{{ $businessType }}" {{ ($manageSameType ? $manageMainType : $manageType) === $businessType ? 'selected' : '' }}>{{ $businessType }}</option>@endforeach
+            <div><label for="{{ $managePrefix }}-nature">Nature of business</label>
+                <select id="{{ $managePrefix }}-nature" class="form-select manage-area-business-nature" name="rows[{{ $manageIndex }}][nature_of_business]" data-custom-value="{{ $manageNature }}" {{ $manageSameNature ? 'disabled' : '' }}>
+                    <option value="">Select nature of business</option>
+                    @foreach($manageNatures as $nature)<option value="{{ $nature }}" {{ ($manageSameNature ? $manageMainNature : $manageNature) === $nature ? 'selected' : '' }}>{{ $nature }}</option>@endforeach
                 </select>
-                <input type="hidden" name="rows[{{ $manageIndex }}][same_business_type]" value="0">
-                <label class="manage-area-check" for="{{ $managePrefix }}-same-type"><input id="{{ $managePrefix }}-same-type" type="checkbox" class="manage-area-same-type" name="rows[{{ $manageIndex }}][same_business_type]" value="1" {{ $manageSameType ? 'checked' : '' }} {{ !in_array($manageMainType, $manageBusinessTypes, true) ? 'disabled' : '' }}>Same as main business type</label>
-                @if(!in_array($manageMainType, $manageBusinessTypes, true))<small>Select a type for this area, or update the main type in Edit.</small>@endif
+                <input type="hidden" name="rows[{{ $manageIndex }}][same_nature_of_business]" value="0">
+                <label class="manage-area-check" for="{{ $managePrefix }}-same-nature"><input id="{{ $managePrefix }}-same-nature" type="checkbox" class="manage-area-same-nature" name="rows[{{ $manageIndex }}][same_nature_of_business]" value="1" {{ $manageSameNature ? 'checked' : '' }} {{ !$manageHasMainNature ? 'disabled' : '' }}>Same as main nature of business</label>
+                @if(!$manageHasMainNature)<small>Select a nature of business for this area, or update the main nature of business in Edit.</small>@endif
             </div>
         </div>
         <div class="manage-area-file"><div><label for="{{ $managePrefix }}-offer">Offer sheet <small>(optional)</small></label><input id="{{ $managePrefix }}-offer" class="form-control manage-area-offer" type="file" name="rows[{{ $manageIndex }}][offer_sheet]" accept=".pdf,.doc,.docx,.jpg,.jpeg,.png" aria-describedby="{{ $managePrefix }}-file-help"><small id="{{ $managePrefix }}-file-help">PDF, Word or image · Maximum 10 MB</small></div>

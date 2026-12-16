@@ -47,6 +47,8 @@ class DistributorProjectAreas
             'rows.*.same_business_name' => 'nullable|boolean',
             'rows.*.business_type' => ['nullable', 'string', Rule::in(self::BUSINESS_TYPES)],
             'rows.*.same_business_type' => 'nullable|boolean',
+            'rows.*.nature_of_business' => ['nullable', 'string', Rule::in(config('distributors.natures_of_business'))],
+            'rows.*.same_nature_of_business' => 'nullable|boolean',
             'rows.*.offer_sheet' => 'nullable|file|mimes:pdf,doc,docx,jpg,jpeg,png|max:10240',
             'removed_area_ids' => 'nullable|array',
             'removed_area_ids.*' => 'integer|distinct',
@@ -102,6 +104,16 @@ class DistributorProjectAreas
             } elseif (array_key_exists('business_type', $row)) {
                 $validatedRow['business_type'] = $row['business_type'] ?: null;
             }
+            $sameNatureOfBusiness = filter_var($row['same_nature_of_business'] ?? false, FILTER_VALIDATE_BOOLEAN);
+            if ($sameNatureOfBusiness) {
+                $request->validate(['nature_of_business' => ['required', 'string', Rule::in(config('distributors.natures_of_business'))]], [
+                    'nature_of_business.required' => 'Select the main nature of business, or uncheck Same as main nature of business for this area.',
+                    'nature_of_business.in' => 'Choose a main nature of business from the available options.',
+                ]);
+                $validatedRow['nature_of_business'] = $request->nature_of_business;
+            } elseif (array_key_exists('nature_of_business', $row)) {
+                $validatedRow['nature_of_business'] = $row['nature_of_business'] ?: null;
+            }
             if ($request->hasFile("rows.{$index}.offer_sheet")) {
                 $validatedRow['offer_sheet'] = $request->file("rows.{$index}.offer_sheet");
             }
@@ -127,7 +139,7 @@ class DistributorProjectAreas
                     'user_role' => $isPd ? User::ROLE_PROVINCIAL_DISTRIBUTOR : User::ROLE_AREA_DISTRIBUTOR,
                     $isPd ? 'user_id' : 'ad_user_id' => $profile->user_id,
                 ];
-                foreach (['package_amount', 'business_name', 'business_type'] as $field) {
+                foreach (['package_amount', 'business_name', 'business_type', 'nature_of_business'] as $field) {
                     if (array_key_exists($field, $row)) $attributes[$field] = $row[$field];
                 }
                 if (!empty($row['offer_sheet'])) {
