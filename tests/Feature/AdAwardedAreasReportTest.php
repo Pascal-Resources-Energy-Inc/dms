@@ -118,27 +118,40 @@ class AdAwardedAreasReportTest extends TestCase
         $this->assertSame('Jan 10, 2026', $rows[1]->awarded_date_display);
     }
 
-    public function test_coverage_is_merged_without_duplicate_awards_and_missing_fields_do_not_use_home_address()
+    public function test_barangay_uses_ad_profile_while_other_location_details_use_area_coverage()
     {
         $rows = $this->report()['awards']->getCollection()->keyBy('id');
-        $this->assertStringContainsString('Barangay Alpha', $rows[1]->barangay);
-        $this->assertStringContainsString('Barangay Beta', $rows[1]->barangay);
-        $this->assertStringNotContainsString('Old coverage', $rows[1]->barangay);
+        foreach ([1, 2, 3, 5] as $id) $this->assertSame('Home barangay 1', $rows[$id]->barangay);
+        $this->assertSame('Home barangay 2', $rows[4]->barangay);
         $this->assertSame('City One', $rows[1]->city);
         $this->assertSame('Area coverage', $rows[1]->location_source);
         $this->assertSame('Mindanao', $rows[1]->ph_area);
-        $this->assertSame('—', $rows[2]->barangay);
         $this->assertSame('City South', $rows[2]->city);
         $this->assertSame('Visayas', $rows[2]->ph_area);
-        $this->assertSame('Home barangay 1', $rows[3]->barangay);
         $this->assertSame('Distributor address', $rows[3]->location_source);
+    }
+
+    public function test_missing_ad_barangay_does_not_fall_back_to_coverage_or_area_catalog()
+    {
+        DB::statement('ALTER TABLE areas ADD COLUMN barangay TEXT');
+        DB::table('areas')->update(['barangay' => 'Catalog barangay']);
+        foreach ([null, '', '   '] as $barangay) {
+            DB::table('area_distributors')->where('id', 1)->update(['location_barangay' => $barangay]);
+            $rows = $this->report()['awards']->getCollection()->keyBy('id');
+            foreach ([1, 2, 3, 5] as $id) $this->assertSame('—', $rows[$id]->barangay);
+            $this->assertSame('Home barangay 2', $rows[4]->barangay);
+        }
+        $response = (new ReportController)->exportAdAwardedAreas($this->request(['search' => 'North Branch']));
+        ob_start(); $response->sendContent(); $csv = ob_get_clean();
+        $lines = array_map('str_getcsv', explode("\n", trim(substr($csv, 3))));
+        $this->assertSame('', array_combine($lines[0], $lines[1])['Barangay']);
     }
 
     public function test_search_and_combined_filters_use_the_values_shown_in_the_report()
     {
         $this->assertSame([1], $this->report(['search' => 'North Branch'])['awards']->pluck('id')->all());
-        $this->assertSame([3], $this->report(['search' => 'Home barangay 1'])['awards']->pluck('id')->all());
-        $this->assertSame([1, 5], $this->report(['search' => 'Barangay Beta'])['awards']->pluck('id')->all());
+        $this->assertSame([1, 2, 3, 5], $this->report(['search' => 'Home barangay 1'])['awards']->pluck('id')->all());
+        $this->assertSame([], $this->report(['search' => 'Barangay Beta'])['awards']->pluck('id')->all());
         $this->assertSame([2], $this->report(['assignment_status' => 'active', 'project_type' => 'Project Rise', 'package_amount' => '0'])['awards']->pluck('id')->all());
         $this->assertSame(1, $this->report(['assignment_status' => 'disengaged'])['summary']['assignments']);
         $this->assertSame(4, $this->report(['assignment_status' => 'active'])['summary']['assignments']);
@@ -179,6 +192,10 @@ class AdAwardedAreasReportTest extends TestCase
         $this->assertSame(18, $xpath->query('//table/thead/tr/th')->length);
         $this->assertSame('LPG TRADING', $xpath->query('//table/tbody/tr[1]/td[5]')->item(0)->textContent);
         $this->assertSame('Corporation', $xpath->query('//table/tbody/tr[1]/td[6]')->item(0)->textContent);
+        $this->assertSame('Home barangay 1', $xpath->query('//table/tbody/tr[1]/td[10]')->item(0)->textContent);
+        $this->assertStringContainsString('Home barangay 1', $xpath->query('//article[contains(@class,"aar-mobile-card")][1]//div[small="Location"]/span')->item(0)->textContent);
+        $this->assertStringNotContainsString('Barangay Alpha', $html);
+        $this->assertStringNotContainsString('Barangay Beta', $html);
         $this->assertSame('Partnership', $xpath->query('//table/tbody/tr[2]/td[3]')->item(0)->textContent);
         $this->assertSame('LPG TRADING', $xpath->query('//article[contains(@class,"aar-mobile-card")][1]//div[small="Nature of Business"]/span')->item(0)->textContent);
         $this->assertSame('Corporation', $xpath->query('//article[contains(@class,"aar-mobile-card")][1]//div[small="Business Type"]/span')->item(0)->textContent);
@@ -223,6 +240,8 @@ class AdAwardedAreasReportTest extends TestCase
         $this->assertSame('Partnership', $second['Business Type']);
         $this->assertSame('Sole Proprietorship', $later['Business Type']);
         $this->assertSame('100.00', $first['Package Amount (PHP)']);
+        $this->assertSame('Home barangay 1', $first['Barangay']);
+        $this->assertSame('Home barangay 1', $second['Barangay']);
         $this->assertSame('Project Rise, Regular', $first['Project Affiliation']);
         $this->assertSame('Area coverage', $first['Location Source']);
         $this->assertSame("'=1+1", $later['Business / Store Name']);
@@ -247,7 +266,7 @@ class AdAwardedAreasReportTest extends TestCase
         DB::table('areas')->where('id', 2)->update(['province' => 'Legacy province', 'region' => 'Region 12']);
         $rows = $this->report()['awards']->getCollection()->keyBy('id');
         $this->assertSame('Legacy province', $rows[1]->province);
-        $this->assertSame('—', $rows[1]->barangay);
+        $this->assertSame('Home barangay 1', $rows[1]->barangay);
         $this->assertSame('Area record', $rows[1]->location_source);
         $this->assertSame('Mindanao', $rows[1]->ph_area);
     }

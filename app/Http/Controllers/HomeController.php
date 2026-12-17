@@ -1643,7 +1643,7 @@ class HomeController extends Controller
         $profile = $user->role === User::ROLE_PROVINCIAL_DISTRIBUTOR
             ? ($user->provincialDistributor ?: $legacyAd)
             : $legacyAd;
-        $awardedAreas = collect(optional($profile)->areas);
+        $awardedAreas = app(\App\Services\DistributorTerritories::class)->areaAwards($profile);
         $areas = $awardedAreas->pluck('area_name')->filter()->unique()->values()->all();
 
         // Sales orders still reference area_distributors.id. A PD profile ID

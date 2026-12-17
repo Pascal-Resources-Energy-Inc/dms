@@ -221,7 +221,15 @@ class DistributorProjectAreasTest extends TestCase
         $this->assertSame(3, $xpath->query('//*[@data-project-row]')->length);
         $this->assertSame(1, $xpath->query('//input[contains(@class,"ad-row-project-value") and @value="Regular"]')->length);
         $this->assertSame(1, $xpath->query('//input[contains(@class,"ad-row-project-value") and @value="Project Rise"]')->length);
-        $this->assertSame(3, $xpath->query('//select[contains(@class,"ad-row-area-name")]/option[@selected]')->length);
+        if ($profile instanceof ProvincialDistributor) {
+            $this->assertSame(0, $xpath->query('//select[contains(@class,"ad-row-area-name")]')->length);
+            $this->assertSame(3, $xpath->query('//select[contains(@class,"ad-row-region")]')->length);
+            $this->assertSame(3, $xpath->query('//select[contains(@class,"ad-row-province")][@disabled]')->length);
+            $this->assertSame(3, $xpath->query('//input[contains(@class,"ad-row-area-name")]')->length);
+        } else {
+            $this->assertSame(3, $xpath->query('//select[contains(@class,"ad-row-area-name")]/option[@selected]')->length);
+            $this->assertSame(0, $xpath->query('//select[contains(@class,"ad-row-region")]')->length);
+        }
         $amountInputs = $xpath->query('//input[contains(@class,"ad-row-package-amount")]');
         $this->assertSame(3, $amountInputs->length);
         $this->assertSame('1234.50', $amountInputs->item(0)->getAttribute('value'));

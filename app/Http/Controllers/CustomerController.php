@@ -58,11 +58,7 @@ class CustomerController extends Controller
         $profile = $user->role === User::ROLE_PROVINCIAL_DISTRIBUTOR
             ? $user->provincialDistributor : $user->ad;
 
-        return $profile ? $profile->areas->filter(function ($award) {
-            return empty($award->deleted_at) && filled($award->area_name);
-        })->pluck('area_name')->map(function ($name) {
-            return trim($name);
-        })->filter()->unique()->values()->all() : [];
+        return app(\App\Services\DistributorTerritories::class)->areaNames($profile)->all();
     }
 
     private function scopeCustomerAreas($query, $column, array $areaNames)

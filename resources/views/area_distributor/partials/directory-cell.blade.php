@@ -31,7 +31,7 @@
     @case('awards')
         <div class="ad-area-list">
             @forelse($ad->areas->take(4) as $area)
-                <span class="ad-area-badge"><i class="ti ti-map-pin"></i>{{ strtoupper($area->area_name) }}</span>
+                <span class="ad-area-badge"><i class="ti ti-map-pin" aria-hidden="true"></i>{{ mb_strtoupper((string) $area->area_name, 'UTF-8') }}</span>
             @empty
                 <span class="ad-no-area">No awarded areas</span>
             @endforelse

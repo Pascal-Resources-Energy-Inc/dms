@@ -63,6 +63,8 @@ class NewUserAwardedAreasTest extends TestCase
         (new \AddNatureOfBusinessToDistributors)->up();
         require_once database_path('migrations/2026_12_14_000001_add_nature_of_business_to_distributor_areas.php');
         (new \AddNatureOfBusinessToDistributorAreas)->up();
+        require_once database_path('migrations/2026_12_16_000001_add_province_coverage_to_pd_awards.php');
+        (new \AddProvinceCoverageToPdAwards)->up();
         Schema::create('areas', function (Blueprint $table) { $table->increments('id'); $table->string('name'); });
         DB::table('areas')->insert([['name' => 'Area A'], ['name' => 'Area B'], ['name' => 'Area C']]);
         $admin = new User(['role' => 'Admin', 'name' => 'QA Admin']); $admin->id = 999;
@@ -768,6 +770,141 @@ class NewUserAwardedAreasTest extends TestCase
         return new \DOMXPath($dom);
     }
 
+    private function provinceLocations()
+    {
+        $locations = new class extends \App\Services\ProvincialAwardLocations {
+            protected function locations($path)
+            {
+                return [
+                    'regions' => [['code' => '0500000000', 'name' => 'Region V (Bicol Region)'],
+                        ['code' => '0700000000', 'name' => 'Region VII (Central Visayas)'],
+                        ['code' => '1300000000', 'name' => 'National Capital Region (NCR)']],
+                    'regions/0500000000/provinces' => [['code' => '0500500000', 'name' => 'Albay'], ['code' => '0501700000', 'name' => 'Camarines Sur']],
+                    'regions/0700000000/provinces' => [['code' => '0702200000', 'name' => 'Cebu']],
+                ][$path] ?? [];
+            }
+        };
+        $this->app->instance(\App\Services\ProvincialAwardLocations::class, $locations);
+        return $locations;
+    }
+
+    public function test_manage_pd_awards_whole_provinces_and_reopens_saved_region_and_province()
+    {
+        $this->provinceLocations();
+        $profile = $this->personnelOwner('Provincial Distributor', ProvincialDistributor::class,
+            ['business_name' => 'Main Business', 'nature_of_business' => 'LPG TRADING']);
+        $this->postJson($this->manageUrl($profile), ['province_awards' => '1', 'rows' => [
+            3 => ['region_code' => '0500000000', 'province_code' => '0500500000', 'area_name' => 'Forged location',
+                'region' => 'Wrong region', 'province' => 'Wrong province', 'same_business_name' => '1',
+                'same_nature_of_business' => '1', 'package_amount' => '4500.75', 'joining_date' => '2026-01-01'],
+            9 => ['region_code' => '0700000000', 'province_code' => '0702200000', 'business_name' => 'Cebu Store', 'nature_of_business' => 'BAKERY'],
+        ]])->assertOk()->assertJson(['status' => true]);
+        $awards = $profile->areas()->orderBy('id')->get();
+        $this->assertCount(2, $awards);
+        $award = $awards->first();
+        $this->assertSame('Albay — Region V (Bicol Region)', $award->area_name);
+        $this->assertSame('0500000000', $award->region_code);
+        $this->assertSame('Region V (Bicol Region)', $award->region);
+        $this->assertSame('0500500000', $award->province_code);
+        $this->assertSame('Albay', $award->province);
+        $this->assertSame('Main Business', $award->business_name);
+        $this->assertSame('LPG TRADING', $award->nature_of_business);
+        $this->assertSame('4500.75', $award->package_amount);
+        $this->assertSame($award->area_name, AreaAd::where('ad_user_id', $profile->user_id)->orderBy('id')->firstOrFail()->area_name);
+        $html = view('area_distributor.manage_areas', ['ad' => $profile->fresh()->load('areas'),
+            'areas' => \App\Area::all(), 'updateAreasRoute' => 'pds.areas.update', 'deferDistributorAssets' => true])->render();
+        $dom = new \DOMDocument; @$dom->loadHTML('<?xml encoding="UTF-8">'.$html); $xpath = new \DOMXPath($dom);
+        $this->assertSame(0, $xpath->query('//select[contains(@class,"manage-area-select")]')->length);
+        $this->assertSame('0500000000', $xpath->query('//select[@name="rows[0][region_code]"]/option[@selected]')->item(0)->getAttribute('value'));
+        $this->assertSame('0500500000', $xpath->query('//select[@name="rows[0][province_code]"]/option[@selected]')->item(0)->getAttribute('value'));
+        $this->assertSame(1, $xpath->query('//template//select[@name="rows[__INDEX__][region_code]"]')->length);
+        $this->assertContains('Whole-province coverage', $html);
+
+        $this->postJson($this->manageUrl($profile), ['province_awards' => '1', 'rows' => [[
+            'id' => $award->id, 'region_code' => '0500000000', 'province_code' => '0501700000',
+        ]]])->assertOk();
+        $this->assertSame('Camarines Sur', $award->fresh()->province);
+        $this->assertSame('4500.75', $award->fresh()->package_amount);
+        $this->assertSame('Cebu', $awards->last()->fresh()->province);
+        $this->postJson($this->manageUrl($profile), ['removed_area_ids' => [$award->id],
+            'disengagement_dates' => [$award->id => '2026-02-01']])->assertOk();
+        $this->assertSame('2026-02-01', $award->fresh()->deleted_at->format('Y-m-d'));
+    }
+
+    public function test_pd_province_validation_rejects_wrong_regions_missing_values_and_duplicates_atomically()
+    {
+        $this->provinceLocations();
+        $profile = $this->personnelOwner('Provincial Distributor', ProvincialDistributor::class);
+        $valid = ['region_code' => '0500000000', 'province_code' => '0500500000'];
+        foreach ([['region_code' => 'invalid'], ['province_code' => '0702200000'], ['region_code' => ''], ['province_code' => '']] as $invalid) {
+            $this->postJson($this->manageUrl($profile), ['province_awards' => '1', 'rows' => [array_replace($valid, $invalid)]])
+                ->assertStatus(422)->assertJsonValidationErrors('rows.0.'.key($invalid));
+        }
+        $this->postJson($this->manageUrl($profile), ['province_awards' => '1', 'rows' => [$valid, $valid]])->assertStatus(422);
+        $this->assertSame(0, $profile->areas()->count());
+        $this->postJson($this->manageUrl($profile), ['province_awards' => '1', 'rows' => [$valid]])->assertOk();
+        $this->postJson($this->manageUrl($profile), ['province_awards' => '1', 'rows' => [$valid]])->assertStatus(422);
+        $this->assertSame(1, $profile->areas()->count());
+        $award = $profile->areas()->firstOrFail();
+        $this->postJson($this->manageUrl($profile), ['rows' => [['id' => $award->id, 'area_name' => 'Area C']]])->assertStatus(422);
+        $this->assertSame('Albay', $award->fresh()->province);
+    }
+
+    public function test_existing_pd_area_is_only_converted_when_a_province_is_selected()
+    {
+        $this->provinceLocations();
+        $profile = $this->personnelOwner('Provincial Distributor', ProvincialDistributor::class);
+        $award = $profile->areas()->create(['area_name' => 'Area A', 'user_role' => 'Provincial Distributor', 'package_amount' => 1200]);
+        $this->postJson($this->manageUrl($profile), ['province_awards' => '1', 'rows' => [['id' => $award->id, 'area_name' => 'Area A']]])->assertStatus(422);
+        $this->assertSame('Area A', $award->fresh()->area_name);
+        $this->postJson($this->manageUrl($profile), ['province_awards' => '1', 'rows' => [[
+            'id' => $award->id, 'region_code' => '0500000000', 'province_code' => '0500500000',
+        ]]])->assertOk();
+        $this->assertSame('Albay', $award->fresh()->province);
+        $this->assertSame('1200.00', $award->fresh()->package_amount);
+    }
+
+    public function test_pd_location_endpoint_filters_provinces_handles_ncr_and_requires_edit_access()
+    {
+        $this->provinceLocations();
+        $this->getJson(route('pds.award-locations'))->assertOk()->assertJsonCount(3, 'locations');
+        $this->getJson(route('pds.award-locations', ['region' => '0500000000']))->assertOk()
+            ->assertJsonFragment(['name' => 'Albay'])->assertJsonMissing(['name' => 'Cebu']);
+        $this->getJson(route('pds.award-locations', ['region' => '1300000000']))->assertOk()
+            ->assertJson(['locations' => [['code' => 'NCR', 'name' => 'Metro Manila']]]);
+        $this->getJson(route('pds.award-locations', ['region' => 'bad']))->assertStatus(422);
+        $viewer = (new User(['role' => 'Admin', 'name' => 'Viewer']))->forceFill(['id' => 800,
+            'access_permissions' => json_encode(['distributors' => ['provincial' => ['view']]])]);
+        $this->actingAs($viewer);
+        $this->getJson(route('pds.award-locations'))->assertStatus(403);
+    }
+
+    public function test_province_awards_expand_to_current_catalog_areas_without_exposing_other_provinces()
+    {
+        $this->provinceLocations();
+        Schema::create('area_geographic_coverages', function (Blueprint $table) {
+            $table->increments('id'); $table->integer('area_id'); $table->string('region'); $table->string('province');
+        });
+        foreach ([['Area A', 'Region V', 'Albay'], ['Area B', 'Region V (Bicol Region)', 'Albay'], ['Area C', 'Region VII', 'Cebu']] as $coverage) {
+            DB::table('area_geographic_coverages')->insert(['area_id' => DB::table('areas')->where('name', $coverage[0])->value('id'),
+                'region' => $coverage[1], 'province' => $coverage[2]]);
+        }
+        $profile = $this->personnelOwner('Provincial Distributor', ProvincialDistributor::class);
+        $this->postJson($this->manageUrl($profile), ['province_awards' => '1', 'rows' => [[
+            'region_code' => '0500000000', 'province_code' => '0500500000',
+        ]]])->assertOk();
+        $territories = app(\App\Services\DistributorTerritories::class);
+        $this->assertSame(['Area A', 'Area B'], $territories->areaNames($profile)->sort()->values()->all());
+        $this->assertSame([$profile->areas->first()->id], $territories->matchingProvinceAwardIds(['Area B']));
+        $this->assertSame([], $territories->matchingProvinceAwardIds(['Area C']));
+        $this->assertSame(1, $profile->areas()->count());
+        $this->assertSame('Albay — Region V (Bicol Region)', $profile->areas->first()->area_name);
+        $profile->areas()->first()->delete();
+        $profile->unsetRelation('areas');
+        $this->assertSame([], $territories->areaNames($profile)->all());
+        $this->assertSame([], $territories->matchingProvinceAwardIds(['Area B']));
+    }
+
     /** @dataProvider roles */
     public function test_manage_saves_business_details_files_and_preserves_omitted_areas($role, $profileClass)
     {
@@ -874,6 +1011,139 @@ class NewUserAwardedAreasTest extends TestCase
         $this->postJson($this->manageUrl($profile), ['rows' => $rows])->assertOk()->assertJson(['status' => true]);
         $this->assertSame(4, $profile->areas()->count());
         $this->assertSame(2, $profile->areas()->where('project_type', 'Project Rise')->count());
+    }
+
+    private function provinceUserInput(array $changes = [])
+    {
+        return $this->input('Provincial Distributor', array_replace([
+            'province_awards' => '1', 'area_name' => [],
+            'area_region_code' => [0 => '0500000000', 2 => '0700000000'],
+            'area_province_code' => [0 => '0500500000', 2 => '0702200000'],
+            'area_same_nature_of_business' => [0 => '1', 2 => '0'], 'area_nature_of_business' => [2 => 'BAKERY'],
+        ], $changes));
+    }
+
+    public function test_new_pd_saves_whole_provinces_with_business_details_amounts_files_and_project_tags()
+    {
+        $this->provinceLocations();
+        $this->post('/new-user', $this->provinceUserInput([
+            'area_name' => [0 => 'Forged area', 2 => 'Another forged area'],
+            'area_offer_sheet' => [2 => UploadedFile::fake()->create('cebu-offer.pdf', 20)],
+        ]), ['Accept' => 'application/json'])->assertStatus(201)->assertJson(['success' => true]);
+        $profile = ProvincialDistributor::firstOrFail();
+        $this->assertSame(1, User::count());
+        $this->assertSame(0, AreaDistributor::count());
+        $this->assertSame(0, AreaAd::count());
+        $this->assertCount(4, $profile->areas);
+        foreach ($profile->areas as $award) {
+            $albay = $award->province === 'Albay';
+            $this->assertSame($albay ? '0500000000' : '0700000000', $award->region_code);
+            $this->assertSame($albay ? '0500500000' : '0702200000', $award->province_code);
+            $this->assertSame($albay ? 'Region V (Bicol Region)' : 'Region VII (Central Visayas)', $award->region);
+            $this->assertSame($award->province.' — '.$award->region, $award->area_name);
+            $this->assertSame($albay ? 'Main Business' : 'Second Business', $award->business_name);
+            $this->assertSame($albay ? 'LPG TRADING' : 'BAKERY', $award->nature_of_business);
+            $this->assertSame($albay ? '4500.50' : '0.00', $award->package_amount);
+            $this->assertSame($albay ? '2026-11-19' : '2026-11-20', $award->joining_date);
+            $this->assertContains($award->project_type, ['Regular', 'Project Rise']);
+            if (!$albay) {
+                $this->assertSame('cebu-offer.pdf', $award->offer_sheet_name);
+                Storage::disk('local')->assertExists($award->offer_sheet_path);
+            }
+        }
+        $this->assertCount(1, Storage::disk('local')->allFiles());
+        $html = $this->pdEditProvinceHtml($profile);
+        $this->assertContains('Albay', $html);
+        $this->assertContains('Cebu', $html);
+    }
+
+    public function test_new_pd_province_fields_are_required_and_invalid_inputs_do_not_create_users()
+    {
+        $this->provinceLocations();
+        foreach ([
+            ['area_region_code' => null], ['area_province_code' => []],
+            ['area_region_code' => [0 => '']], ['area_province_code' => [0 => '0702200000', 2 => '0702200000']],
+            ['area_region_code' => [0 => 'invalid', 2 => '0700000000']],
+            ['area_province_code' => [0 => ['0500500000'], 2 => '0702200000']],
+            ['area_region_code' => [9 => '0500000000']],
+            ['area_province_code' => ['bad' => '0500500000']],
+            ['joining_date' => [0 => '2026-11-19']], ['package_amount' => [0 => '-1']],
+        ] as $invalid) {
+            $this->postJson('/new-user', $this->provinceUserInput($invalid))->assertStatus(422);
+            $this->assertSame(0, User::count());
+            $this->assertSame(0, ProvincialDistributor::count());
+            $this->assertSame(0, ProvincialDistributorArea::count());
+        }
+    }
+
+    public function test_new_pd_rejects_duplicate_provinces_and_invalid_offer_sheets_before_creating_records()
+    {
+        $this->provinceLocations();
+        $this->postJson('/new-user', $this->provinceUserInput([
+            'area_region_code' => [0 => '0500000000', 2 => '0500000000'],
+            'area_province_code' => [0 => '0500500000', 2 => '0500500000'],
+        ]))->assertStatus(422)->assertJsonValidationErrors('area_province_code.2');
+        $this->post('/new-user', $this->provinceUserInput(['area_offer_sheet' => [2 => UploadedFile::fake()->create('invalid.php', 1)]]),
+            ['Accept' => 'application/json'])->assertStatus(422)->assertJsonValidationErrors('area_offer_sheet.2');
+        $this->assertSame(0, User::count());
+        $this->assertCount(0, Storage::disk('local')->allFiles());
+    }
+
+    public function test_new_pd_creates_ncr_award_without_an_area_catalog_entry()
+    {
+        $this->provinceLocations();
+        $this->postJson('/new-user', $this->provinceUserInput([
+            'area_name' => [], 'area_region_code' => [0 => '1300000000'], 'area_province_code' => [0 => 'NCR'], 'type' => [],
+        ]))->assertStatus(201);
+        $award = ProvincialDistributorArea::firstOrFail();
+        $this->assertSame('Metro Manila', $award->province);
+        $this->assertSame('National Capital Region (NCR)', $award->region);
+        $this->assertSame(1, ProvincialDistributorArea::count());
+        $this->assertSame(3, DB::table('areas')->count());
+    }
+
+    public function test_new_pd_personnel_does_not_create_province_awards_and_ad_area_rules_stay_enforced()
+    {
+        $this->provinceLocations();
+        $owner = $this->personnelOwner('Provincial Distributor', ProvincialDistributor::class);
+        $this->postJson('/new-user', array_replace($this->personnelInput('Provincial Distributor', $owner), [
+            'province_awards' => '1', 'area_region_code' => [0 => 'invalid'], 'area_province_code' => [0 => 'invalid'],
+        ]))->assertStatus(201);
+        $this->assertSame(1, ProvincialDistributor::count());
+        $this->assertSame(0, ProvincialDistributorArea::count());
+        $this->postJson('/new-user', $this->input('Area Distributor', [
+            'province_awards' => '1', 'area_name' => [0 => 'Albay'],
+            'area_region_code' => [0 => '0500000000'], 'area_province_code' => [0 => '0500500000'],
+        ]))->assertStatus(422)->assertJsonValidationErrors('area_name.0');
+        $this->assertSame(0, AreaDistributor::count());
+    }
+
+    public function test_new_user_location_choices_follow_users_add_permissions_without_requiring_pd_edit_access()
+    {
+        $this->provinceLocations();
+        $this->getJson(route('users.award-locations'))->assertOk()->assertJsonCount(3, 'locations');
+        $this->getJson(route('users.award-locations', ['region' => '0500000000']))->assertOk()
+            ->assertJsonFragment(['name' => 'Albay'])->assertJsonMissing(['name' => 'Cebu']);
+        foreach (['Admin', 'MFI'] as $role) {
+            $creator = (new User(['role' => $role]))->forceFill(['id' => 700,
+                'access_permissions' => json_encode(['users' => ['accounts' => ['add']], 'distributors' => ['provincial' => []]])]);
+            $this->actingAs($creator);
+            $this->getJson(route('users.award-locations'))->assertOk();
+        }
+        $viewer = (new User(['role' => 'Admin']))->forceFill(['id' => 800,
+            'access_permissions' => json_encode(['users' => ['accounts' => ['view']], 'distributors' => ['provincial' => ['edit']]])]);
+        $this->actingAs($viewer);
+        $this->getJson(route('users.award-locations'))->assertStatus(403);
+    }
+
+    public function test_new_pd_handles_unavailable_location_service_without_creating_a_user()
+    {
+        $locations = \Mockery::mock(\App\Services\ProvincialAwardLocations::class)->makePartial();
+        $locations->shouldReceive('regions')->andThrow(new \RuntimeException('Unavailable test service'));
+        $this->app->instance(\App\Services\ProvincialAwardLocations::class, $locations);
+        $this->getJson(route('users.award-locations'))->assertStatus(503);
+        $this->postJson('/new-user', $this->provinceUserInput())->assertStatus(422)->assertJsonValidationErrors('area_region_code.0');
+        $this->assertSame(0, User::count());
     }
 
     private function input($role = 'Area Distributor', array $changes = [])
@@ -1104,6 +1374,138 @@ class NewUserAwardedAreasTest extends TestCase
     private function editUrl($profile)
     {
         return $profile instanceof ProvincialDistributor ? '/pds/' . $profile->id : '/edit-ads/' . $profile->id;
+    }
+
+    public function test_edit_pd_loads_saved_provinces_and_saves_region_changes_with_business_details_and_offer_sheets()
+    {
+        $this->provinceLocations();
+        $this->postJson('/new-user', $this->input('Provincial Distributor', ['type' => []]))->assertStatus(201);
+        $profile = ProvincialDistributor::firstOrFail();
+        $first = $profile->areas->first(); $second = $profile->areas->last();
+        $this->post($this->manageUrl($profile), ['province_awards' => '1', 'rows' => [[
+            'id' => $first->id, 'region_code' => '0500000000', 'province_code' => '0500500000',
+            'offer_sheet' => UploadedFile::fake()->create('original.pdf', 10),
+        ]]], ['Accept' => 'application/json'])->assertOk();
+        $originalOffer = $first->fresh()->offer_sheet_path;
+        $html = $this->pdEditProvinceHtml($profile);
+        $dom = new \DOMDocument; @$dom->loadHTML('<?xml encoding="UTF-8">'.$html); $xpath = new \DOMXPath($dom);
+        $this->assertSame('0500000000', $xpath->query('//select[@name="rows[0][region_code]"]/option[@selected]')->item(0)->getAttribute('value'));
+        $this->assertSame('0500500000', $xpath->query('//select[@name="rows[0][province_code]"]/option[@selected]')->item(0)->getAttribute('value'));
+        $this->assertSame(1, $xpath->query('//input[@name="province_awards"][@value="1"]')->length);
+        $this->assertSame(0, $xpath->query('//select[contains(@class,"ad-row-area-name")]')->length);
+        $this->assertSame(1, $xpath->query('//template//select[@name="rows[__INDEX__][region_code]"]')->length);
+        $this->assertSame(1, $xpath->query('//template//select[@name="rows[__INDEX__][province_code]"]')->length);
+        $this->assertContains('original.pdf', $html);
+
+        $rows = [2 => ['id' => $first->id, 'region_code' => '0500000000', 'province_code' => '0501700000',
+            'area_name' => 'Ignore forged location', 'same_business_name' => '1', 'same_nature_of_business' => '1', 'package_amount' => '7200.25'],
+            8 => ['id' => $second->id, 'region_code' => '0500000000', 'province_code' => '0500500000',
+                'business_name' => 'Albay Store', 'nature_of_business' => 'BAKERY', 'package_amount' => '0'],
+            13 => ['region_code' => '0700000000', 'province_code' => '0702200000', 'project_type' => 'Regular',
+                'business_name' => 'Cebu Store', 'nature_of_business' => 'GROCERY', 'joining_date' => '2026-01-02',
+                'offer_sheet' => UploadedFile::fake()->create('cebu.pdf', 10)],
+        ];
+        $this->post($this->editUrl($profile), array_replace($this->editInput($profile, $rows), [
+            'province_awards' => '1', 'nature_of_business' => 'FLOWER SHOP',
+        ]), ['Accept' => 'application/json'])->assertOk()->assertJson(['success' => true]);
+        $saved = $first->fresh();
+        $this->assertSame('Camarines Sur', $saved->province);
+        $this->assertSame('Camarines Sur — Region V (Bicol Region)', $saved->area_name);
+        $this->assertSame('Updated Main Business', $saved->business_name);
+        $this->assertSame('FLOWER SHOP', $saved->nature_of_business);
+        $this->assertSame('7200.25', $saved->package_amount);
+        $this->assertSame($originalOffer, $saved->offer_sheet_path);
+        Storage::disk('local')->assertExists($originalOffer);
+        $this->assertSame('Albay', $second->fresh()->province);
+        $this->assertSame('BAKERY', $second->fresh()->nature_of_business);
+        $this->assertSame('0.00', $second->fresh()->package_amount);
+        $added = $profile->areas()->where('province', 'Cebu')->firstOrFail();
+        $this->assertSame('Regular', $added->project_type);
+        $this->assertSame('cebu.pdf', $added->offer_sheet_name);
+        Storage::disk('local')->assertExists($added->offer_sheet_path);
+        $this->assertSame(3, $profile->areas()->count());
+        $this->assertSame($saved->area_name, AreaAd::where('ad_user_id', $profile->user_id)->whereNull('project_type')->orderBy('id')->firstOrFail()->area_name);
+        $this->assertContains('Camarines Sur', $this->pdEditProvinceHtml($profile));
+    }
+
+    public function test_edit_pd_rejects_missing_wrong_region_and_duplicate_provinces_before_writing_profile_changes()
+    {
+        $this->provinceLocations();
+        $this->postJson('/new-user', $this->input('Provincial Distributor', ['type' => []]))->assertStatus(201);
+        $profile = ProvincialDistributor::firstOrFail(); $first = $profile->areas->first();
+        $valid = ['id' => $first->id, 'region_code' => '0500000000', 'province_code' => '0500500000', 'package_amount' => '999'];
+        foreach ([['region_code' => ''], ['province_code' => ''], ['region_code' => ['0500000000']],
+            ['province_code' => '0702200000'], ['region_code' => 'invalid']] as $invalid) {
+            $this->postJson($this->editUrl($profile), array_replace($this->editInput($profile, [array_replace($valid, $invalid)]), ['province_awards' => '1']))
+                ->assertStatus(422)->assertJsonValidationErrors('rows.0.'.key($invalid));
+            $this->assertSame('Main Business', $profile->fresh()->business_name);
+            $this->assertSame('Area A', $first->fresh()->area_name);
+            $this->assertSame('4500.50', $first->fresh()->package_amount);
+        }
+        $duplicate = $valid; unset($duplicate['id']);
+        $this->postJson($this->editUrl($profile), array_replace($this->editInput($profile, [$valid, $duplicate]), ['province_awards' => '1']))
+            ->assertStatus(422)->assertJsonValidationErrors('rows');
+        $this->assertSame(2, $profile->areas()->count());
+    }
+
+    public function test_edit_pd_keeps_omitted_provinces_checks_duplicates_against_them_and_can_remove_an_award()
+    {
+        $this->provinceLocations();
+        $this->postJson('/new-user', $this->input('Provincial Distributor', ['type' => []]))->assertStatus(201);
+        $profile = ProvincialDistributor::firstOrFail(); $first = $profile->areas->first(); $second = $profile->areas->last();
+        $this->postJson($this->manageUrl($profile), ['province_awards' => '1', 'rows' => [
+            ['id' => $first->id, 'region_code' => '0500000000', 'province_code' => '0500500000'],
+            ['id' => $second->id, 'region_code' => '0700000000', 'province_code' => '0702200000'],
+        ]])->assertOk();
+        $this->postJson($this->editUrl($profile), array_replace($this->editInput($profile, [[
+            'region_code' => '0700000000', 'province_code' => '0702200000',
+        ]]), ['province_awards' => '1']))->assertStatus(422)->assertJsonValidationErrors('rows');
+        $this->postJson($this->editUrl($profile), array_replace($this->editInput($profile, [[
+            'id' => $first->id, 'region_code' => '0500000000', 'province_code' => '0501700000',
+        ]]), ['province_awards' => '1']))->assertOk();
+        $this->assertSame('Cebu', $second->fresh()->province);
+        $this->postJson($this->editUrl($profile), array_replace($this->editInput($profile, []), [
+            'province_awards' => '1', 'removed_area_ids' => [$first->id],
+        ]))->assertOk();
+        $this->assertNotNull($first->fresh()->deleted_at);
+        $this->assertSame('Camarines Sur', $first->fresh()->province);
+        $this->assertSame(1, $profile->areas()->count());
+    }
+
+    private function pdEditProvinceHtml($profile)
+    {
+        return view('area_distributor.edit', ['ad' => $profile->fresh(['areas', 'trashedAreas', 'userAds']),
+            'areas' => \App\Area::all(), 'centers' => collect(), 'errors' => new \Illuminate\Support\ViewErrorBag,
+            'updateRoute' => 'pds.update'])->render();
+    }
+
+    public function test_edit_pd_restores_region_and_province_selections_after_validation_failure()
+    {
+        $this->postJson('/new-user', $this->input('Provincial Distributor', ['type' => []]))->assertStatus(201);
+        $profile = ProvincialDistributor::firstOrFail(); $award = $profile->areas->first();
+        app('request')->setLaravelSession(app('session.store'));
+        session()->flashInput(['distributor_form' => ProvincialDistributor::class.':'.$profile->id, 'rows' => [[
+            'id' => $award->id, 'region_code' => '0700000000', 'province_code' => '0702200000',
+            'package_amount' => '3210.50', 'business_name' => 'Unsaved Cebu Store', 'nature_of_business' => 'BAKERY',
+        ]]]);
+        $html = $this->pdEditProvinceHtml($profile);
+        $dom = new \DOMDocument; @$dom->loadHTML('<?xml encoding="UTF-8">'.$html); $xpath = new \DOMXPath($dom);
+        $this->assertSame('0700000000', $xpath->query('//select[@name="rows[0][region_code]"]/option[@selected]')->item(0)->getAttribute('value'));
+        $this->assertSame('0702200000', $xpath->query('//select[@name="rows[0][province_code]"]/option[@selected]')->item(0)->getAttribute('value'));
+        $this->assertSame('3210.50', $xpath->query('//input[@name="rows[0][package_amount]"]')->item(0)->getAttribute('value'));
+        $this->assertSame('Unsaved Cebu Store', $xpath->query('//input[@name="rows[0][business_name]"]')->item(0)->getAttribute('value'));
+    }
+
+    public function test_edit_pd_can_keep_the_same_province_in_separate_projects()
+    {
+        $this->provinceLocations();
+        $this->postJson('/new-user', $this->input('Provincial Distributor', ['type' => []]))->assertStatus(201);
+        $profile = ProvincialDistributor::firstOrFail();
+        $rows = [];
+        foreach (['Regular', 'Project Rise'] as $project) $rows[] = ['region_code' => '0500000000', 'province_code' => '0500500000', 'project_type' => $project];
+        $this->postJson($this->editUrl($profile), array_replace($this->editInput($profile, $rows), ['province_awards' => '1']))->assertOk();
+        $this->assertSame(2, $profile->areas()->where('province', 'Albay')->count());
+        $this->assertSame(['Project Rise', 'Regular'], $profile->areas()->where('province', 'Albay')->orderBy('project_type')->pluck('project_type')->all());
     }
 
     /** @dataProvider roles */

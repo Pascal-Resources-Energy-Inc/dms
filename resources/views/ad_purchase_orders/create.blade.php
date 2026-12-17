@@ -251,6 +251,7 @@
     $isPlantOrder = $isPlantOrder ?? (auth()->user()->hasAreaDistributorAccess() && $warehouseOrderSource === 'prei_plant');
     $lockOrderSource = $lockOrderSource ?? (($isProvincialDistributor ?? false) || $isPlantOrder);
     $selectedOrderSource = $lockOrderSource ? $selectedOrderSource : old('order_source', $selectedOrderSource);
+    $selectedSupplierName = optional(collect($provincialDistributors ?? [])->firstWhere('id', (int) ($selectedProvincialDistributorId ?? 0)))->name;
     $territoryOptions = collect($territoryOptions ?? [])->map(function ($territory) {
         if (is_array($territory)) {
             return $territory;
@@ -347,9 +348,9 @@
                                     <input type="hidden" id="orderSource" name="order_source" value="{{ $selectedOrderSource }}">
                                     <div class="form-control bg-light d-flex align-items-center gap-2 py-3" aria-label="Order source">
                                         <i class="bi bi-building" aria-hidden="true"></i>
-                                        <div><strong id="orderSourceLabel">{{ $selectedOrderSource === 'provincial_distributor' ? 'Provincial Distributor' : ($isPlantOrder ? 'PREI Plant' : 'PREI Warehouse') }}</strong></div>
+                                        <div><strong id="orderSourceLabel">{{ $selectedOrderSource === 'provincial_distributor' ? ($selectedSupplierName ?: 'Provincial Distributor') : ($isPlantOrder ? 'PREI Plant' : 'PREI Warehouse') }}</strong></div>
                                     </div>
-                                    <small class="text-muted d-block mt-1" id="orderSourceHelp">{{ $selectedOrderSource === 'provincial_distributor' ? 'Automatically routed to a Provincial Distributor serving your authorized territory.' : ($isPlantOrder ? 'Supplied by PREI Plant in Lubao, Pampanga.' : 'Supplied by PREI Warehouse in Guinobatan.') }}</small>
+                                    <small class="text-muted d-block mt-1" id="orderSourceHelp">{{ $selectedOrderSource === 'provincial_distributor' ? 'Provincial Distributor serving your region and province or authorized territory.' : ($isPlantOrder ? 'Supplied by PREI Plant in Lubao, Pampanga.' : 'Supplied by PREI Warehouse in Guinobatan.') }}</small>
                                 @else
                                     <select id="orderSource" name="order_source" class="form-select">
                                         <option value="prei_warehouse" {{ $selectedOrderSource === 'prei_warehouse' ? 'selected' : '' }}>PREI Warehouse</option>
@@ -363,7 +364,7 @@
                                 <label class="form-label" for="provincialDistributorId">Supplying Provincial Distributor <span class="text-danger">*</span></label>
                                 <select id="provincialDistributorId" name="provincial_distributor_id" class="form-select">
                                     @if($provincialDistributors->isEmpty())
-                                        <option value="">No Provincial Distributor is assigned to your area</option>
+                                        <option value="">No Provincial Distributor serves your location or territory</option>
                                     @else
                                         <option value="">Select Provincial Distributor</option>
                                         @foreach($provincialDistributors as $provincialDistributor)
@@ -371,7 +372,7 @@
                                         @endforeach
                                     @endif
                                 </select>
-                                <small class="form-text text-muted">Only Provincial Distributors assigned to your authorized area are shown.</small>
+                                <small class="form-text text-muted">Choose a Provincial Distributor serving your saved region and province or authorized territory.</small>
                             </div>
                             <div>
                                 <label class="form-label">Business Name</label>
@@ -977,9 +978,10 @@ document.addEventListener('DOMContentLoaded', function () {
             provincialDistributorId.required = provincial;
             provincialDistributorId.disabled = !provincial;
             const label = document.getElementById('orderSourceLabel');
-            if (label) label.textContent = provincial ? 'Provincial Distributor' : (orderSource.value === 'prei_plant' ? 'PREI Plant' : 'PREI Warehouse');
+            const selectedSupplier = provincialDistributorId.options[provincialDistributorId.selectedIndex];
+            if (label) label.textContent = provincial ? (selectedSupplier && selectedSupplier.value ? selectedSupplier.textContent.trim() : 'Provincial Distributor') : (orderSource.value === 'prei_plant' ? 'PREI Plant' : 'PREI Warehouse');
             const help = document.getElementById('orderSourceHelp');
-            if (help) help.textContent = provincial ? 'Automatically routed to a Provincial Distributor serving your authorized territory.'
+            if (help) help.textContent = provincial ? 'Provincial Distributor serving your region and province or authorized territory.'
                 : (orderSource.value === 'prei_plant' ? 'Supplied by PREI Plant in Lubao, Pampanga.' : 'Supplied by PREI Warehouse in Guinobatan.');
             document.querySelectorAll('[data-shipping-source]').forEach(function (group) {
                 const available = group.dataset.shippingSource === orderSource.value;
@@ -996,6 +998,7 @@ document.addEventListener('DOMContentLoaded', function () {
             });
         };
         orderSource.addEventListener('change', syncOrderSource);
+        provincialDistributorId.addEventListener('change', syncOrderSource);
         if (sourceTerritory) sourceTerritory.addEventListener('change', syncOrderSource);
         syncOrderSource();
     }

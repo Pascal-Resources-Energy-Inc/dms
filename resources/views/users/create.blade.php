@@ -598,12 +598,17 @@
                             <div class="new-user-awards">
                                 <div class="new-user-awards-heading">
                                     <div>
-                                        <h6><i class="bi bi-map me-2" aria-hidden="true"></i>Awarded Areas <span id="awardedAreaCount" class="new-user-area-count">0</span></h6>
+                                        <h6><i class="bi bi-map me-2" aria-hidden="true"></i><span id="awardedAreaTitle">Awarded Areas</span> <span id="awardedAreaCount" class="new-user-area-count">0</span></h6>
                                         <p id="awardedAreaHelp">Add the business details and supporting offer sheet for each area.</p>
                                     </div>
                                     <button type="button" class="btn btn-outline-primary" id="addProjectRow">
-                                        <i class="bi bi-plus-lg" aria-hidden="true"></i> Add area
+                                        <i class="bi bi-plus-lg" aria-hidden="true"></i> <span id="awardedAreaAddLabel">Add area</span>
                                     </button>
+                                </div>
+                                <input type="hidden" id="newUserProvinceMode" name="province_awards" value="0" disabled>
+                                <div id="newUserProvinceNotice" class="new-user-province-notice" hidden>
+                                    <div><strong>Whole-province coverage</strong><p>Select a region and province for each award.</p><small id="newUserProvinceStatus" role="status" aria-live="polite"></small></div>
+                                    <button type="button" class="btn btn-outline-primary" id="retryNewUserProvinces" hidden>Retry locations</button>
                                 </div>
                                 <div id="projectRows"></div>
                             </div>
@@ -611,10 +616,25 @@
                         <template id="project-row-template">
                             <div class="project-row new-user-area-card">
                                 <div class="new-user-area-heading">
-                                    <strong>Area <span class="area-row-number"></span></strong>
+                                    <strong><span class="area-row-kind">Area</span> <span class="area-row-number"></span></strong>
                                     <button type="button" class="btn btn-outline-danger remove-row" aria-label="Remove awarded area"><i class="bi bi-trash" aria-hidden="true"></i><span>Remove</span></button>
                                 </div>
                                 <div class="new-user-area-grid">
+                                <div class="new-user-province-fields" hidden>
+                                    <div>
+                                        <label class="form-label" data-label-for="area_region_code">Region <span class="text-danger">*</span></label>
+                                        <select data-area-field="area_region_code" class="form-select new-user-award-location new-user-award-region" data-placeholder="Search regions..." disabled>
+                                            <option value="">Select region</option>
+                                        </select>
+                                    </div>
+                                    <div>
+                                        <label class="form-label" data-label-for="area_province_code">Province <span class="text-danger">*</span></label>
+                                        <select data-area-field="area_province_code" class="form-select new-user-award-location new-user-award-province" data-placeholder="Search provinces..." disabled>
+                                            <option value="">Select province</option>
+                                        </select>
+                                        <small class="new-user-province-row-status" role="status" aria-live="polite">Choose a region to see its provinces.</small>
+                                    </div>
+                                </div>
                                 <div class="project-area">
                                     <label class="form-label fw-semibold" data-label-for="area_name">
                                         <i class="bi bi-geo-alt me-1 text-primary"></i>Awarded Area&nbsp;<span class="text-danger">*</span>
@@ -719,6 +739,18 @@
     #new_users .new-user-area-heading .remove-row { display: inline-flex; align-items: center; gap: 6px; padding: 7px 10px; font-size: 12px; }
     #new_users .new-user-area-grid { display: grid; grid-template-columns: minmax(0, 2fr) minmax(0, 1fr) minmax(0, 1fr); gap: 18px 16px; }
     #new_users .new-user-area-grid > div { min-width: 0; }
+    #new_users .is-province-award .new-user-area-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    #new_users .new-user-province-fields { grid-column: 1 / -1; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; padding: 16px; background: #f5f9fd; border: 1px solid #dce7f1; border-radius: 8px; }
+    #new_users .new-user-province-fields > div { min-width: 0; }
+    #new_users .new-user-province-fields .select2-container { max-width: 100%; width: 100% !important; }
+    #new_users .new-user-province-fields .select2-selection--single { position: relative; min-height: 42px; height: auto !important; border: 1px solid #bdcddd; border-radius: 7px; }
+    #new_users .new-user-province-fields .select2-selection__rendered { height: auto !important; min-height: 40px; white-space: normal; overflow-wrap: anywhere; line-height: 1.5 !important; padding: 10px 54px 10px 12px; }
+    #new_users .new-user-province-fields .select2-selection__arrow { top: 50% !important; right: 6px !important; transform: translateY(-50%); }
+    #new_users .new-user-province-fields .select2-selection__clear { position: absolute; top: 50%; right: 30px; transform: translateY(-50%); line-height: 1; }
+    #new_users .new-user-province-notice { display: flex; justify-content: space-between; align-items: center; gap: 12px; padding: 12px 16px; margin: 16px 16px 0; background: #edf6fd; border: 1px solid #d8e8f5; border-radius: 8px; color: #30475e; font-size: 13px; }
+    #new_users .new-user-province-notice p { margin: 4px 0 0; color: #607389; }
+    #new_users #newUserProvinceStatus { display: block; margin-top: 4px; color: #9c2838; }
+    #new_users .new-user-province-fields[hidden], #new_users .new-user-province-notice[hidden], #new_users #retryNewUserProvinces[hidden] { display: none !important; }
     #new_users .new-user-area-business { grid-column: 1; }
     #new_users .new-user-area-nature { grid-column: 2 / -1; }
     #new_users .new-user-area-offer { grid-column: 1 / -1; }
@@ -742,6 +774,12 @@
     @media (max-width: 399.98px) {
         #new_users .new-user-area-grid { grid-template-columns: minmax(0, 1fr); }
         #new_users .new-user-area-grid > div { grid-column: 1; }
+    }
+    @media (max-width: 575.98px) {
+        #new_users .new-user-province-fields { grid-template-columns: minmax(0, 1fr); padding: 12px; }
+        #new_users .new-user-province-notice { align-items: flex-start; flex-direction: column; margin: 10px 10px 0; }
+        #new_users .new-user-awards-heading > button { width: 100%; }
+        #new_users .is-province-award .new-user-area-grid { grid-template-columns: minmax(0, 1fr); }
     }
     #location_map {
         height: 420px;

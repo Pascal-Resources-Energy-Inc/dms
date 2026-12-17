@@ -86,7 +86,7 @@
     </section>
 
     <section class="aar-card aar-report">
-        <div class="aar-report-head"><div><h4>Awarded-area assignments</h4><p>Business names and package amounts are shown per area. Distributor addresses used as location fallbacks are labeled.</p></div><div class="aar-report-actions"><span class="aar-count">{{ number_format($awards->total()) }} results</span><a class="aar-export" href="{{ route('ad-awarded-areas.export', request()->only(['search', 'project_type', 'assignment_status', 'package_amount'])) }}"><i class="ti ti-file-spreadsheet"></i>Export CSV</a></div></div>
+        <div class="aar-report-head"><div><h4>Awarded-area assignments</h4><p>Business names and package amounts are shown per area. Barangay uses the AD's saved address.</p></div><div class="aar-report-actions"><span class="aar-count">{{ number_format($awards->total()) }} results</span><a class="aar-export" href="{{ route('ad-awarded-areas.export', request()->only(['search', 'project_type', 'assignment_status', 'package_amount'])) }}"><i class="ti ti-file-spreadsheet"></i>Export CSV</a></div></div>
         <div class="aar-table-wrap" role="region" aria-label="AD awarded areas table" tabindex="0">
             <table class="aar-table">
                 <colgroup>
@@ -130,7 +130,7 @@
                         <td>{{ $award->business_name }}</td>
                         <td>{{ $award->nature_of_business }}</td>
                         <td>{{ $award->business_type }}</td>
-                        <td><span class="aar-code">{{ $award->award_reference }}</span></td><td class="aar-area">{{ $award->area_name }}<span class="aar-meta">{{ $award->awarded_date ? 'Awarded: ' . $award->awarded_date_display : 'No award date' }}</span></td><td class="aar-amount">{{ $award->package_amount_display }}</td><td>{{ $award->barangay }}@if($award->location_source === 'Distributor address')<span class="aar-meta">Distributor address</span>@endif</td><td>{{ $award->city }}</td><td>{{ $award->province }}</td><td>{{ $award->region }}</td><td>{{ $award->ph_area }}</td>
+                        <td><span class="aar-code">{{ $award->award_reference }}</span></td><td class="aar-area">{{ $award->area_name }}<span class="aar-meta">{{ $award->awarded_date ? 'Awarded: ' . $award->awarded_date_display : 'No award date' }}</span></td><td class="aar-amount">{{ $award->package_amount_display }}</td><td>{{ $award->barangay }}</td><td>{{ $award->city }}</td><td>{{ $award->province }}</td><td>{{ $award->region }}</td><td>{{ $award->ph_area }}</td>
                         @if($awardIndex === 0)
                             <td rowspan="{{ $partnerAwards->count() }}" class="aar-address">{{ $award->delivery_address }}</td>
                             <td rowspan="{{ $partnerAwards->count() }}">{{ $award->contact_number }}</td>

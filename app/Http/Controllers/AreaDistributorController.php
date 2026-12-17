@@ -517,7 +517,7 @@ class AreaDistributorController extends Controller
         if ($profile) $profile->loadMissing('areas.distributor');
 
         $assignedAreaAds = $profile
-            ? $profile->areas
+            ? app(\App\Services\DistributorTerritories::class)->areaAwards($profile)
                 ->filter(function ($area) {
                     return filled($area->area_name);
                 })

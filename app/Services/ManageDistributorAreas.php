@@ -13,16 +13,27 @@ class ManageDistributorAreas
             'rows' => 'nullable|array',
             'rows.*' => 'array',
             'rows.*.id' => 'nullable|integer|distinct',
+            'province_awards' => 'nullable|boolean',
             'removed_area_ids' => 'nullable|array',
             'removed_area_ids.*' => 'integer|distinct',
             'disengagement_dates' => 'nullable|array',
         ]);
         $existing = $profile->areas()->get()->keyBy('id');
         $rows = $request->input('rows', []) ?: [];
-        foreach ($rows as &$row) {
+        foreach ($rows as $index => &$row) {
             // Manage Areas cannot change project assignments or main business details.
             $area = $existing->get($row['id'] ?? null);
             $row['project_type'] = $area ? $area->project_type : null;
+            if ($profile instanceof \App\ProvincialDistributor && (filter_var($request->input('province_awards'), FILTER_VALIDATE_BOOLEAN)
+                || array_key_exists('region_code', $row) || array_key_exists('province_code', $row))) {
+                $request->validate([
+                    "rows.{$index}.region_code" => 'required|string|max:20',
+                    "rows.{$index}.province_code" => 'required|string|max:20',
+                ], ["rows.{$index}.region_code.required" => 'Select a region for each awarded province.',
+                    "rows.{$index}.province_code.required" => 'Select a province for each award.']);
+                $row = array_merge($row, app(ProvincialAwardLocations::class)->resolve(
+                    $row['region_code'], $row['province_code'], "rows.{$index}"));
+            }
         }
         unset($row);
         $request->merge([
@@ -48,7 +59,8 @@ class ManageDistributorAreas
         foreach ($names as $assignments) {
             // Existing assignments to the same area across projects must remain editable.
             if (count($assignments) > 1 && in_array(false, $assignments, true)) {
-                throw ValidationException::withMessages(['rows' => 'Each awarded area can be selected only once.']);
+                throw ValidationException::withMessages(['rows' => $profile instanceof \App\ProvincialDistributor
+                    ? 'Each province can be awarded only once.' : 'Each awarded area can be selected only once.']);
             }
         }
 

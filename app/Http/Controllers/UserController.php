@@ -450,12 +450,11 @@ class UserController extends Controller
 
 
                 $joiningDates = $request->input('joining_date', []);
-                $awardedAreas = $request->input('area_name', []);
-                foreach ($awardedAreas as $index => $areaName) {
-                    if (!$areaName) continue;
-                    $attributes = $isDistributorProfile ? $newAwardedAreas[$index] : [
-                        'area_name' => $areaName, 'joining_date' => $joiningDates[$index] ?? null,
-                    ];
+                $awardedAreas = $isDistributorProfile ? $newAwardedAreas : collect($request->input('area_name', []))->map(function ($areaName, $index) use ($joiningDates) {
+                    return ['area_name' => $areaName, 'joining_date' => $joiningDates[$index] ?? null];
+                })->all();
+                foreach ($awardedAreas as $index => $attributes) {
+                    if (empty($attributes['area_name'])) continue;
                     if ($isDistributorProfile && $request->hasFile("area_offer_sheet.{$index}")) {
                         $file = $request->file("area_offer_sheet.{$index}");
                         $path = $file->store('distributor-offer-sheets/' . $user->id, 'local');
@@ -486,6 +485,22 @@ class UserController extends Controller
         } catch (\Throwable $error) {
             if ($offerSheetPaths) Storage::disk('local')->delete($offerSheetPaths);
             throw $error;
+        }
+    }
+
+    public function awardLocations(Request $request)
+    {
+        abort_unless($request->user() && $request->user()->canManageUsers('add'), 403,
+            'You do not have permission to create users.');
+        $request->validate(['region' => 'nullable|string|max:20']);
+        try {
+            $locations = app(\App\Services\ProvincialAwardLocations::class);
+            return response()->json(['locations' => $request->filled('region')
+                ? $locations->provinces($request->region) : $locations->regions()]);
+        } catch (ValidationException $exception) {
+            throw $exception;
+        } catch (\Throwable $exception) {
+            return response()->json(['message' => 'Locations could not be loaded. Please try again.'], 503);
         }
     }
 

@@ -11,13 +11,33 @@
 @endphp
 <section class="manage-area-row" data-area-id="{{ $manageId }}">
     <div class="manage-area-row-header">
-        <div><strong class="manage-area-row-title">{{ $manageAreaName ?: 'New area' }}</strong>@if(optional($manageArea)->project_type)<span class="manage-area-project">{{ $manageArea->project_type }}</span>@endif</div>
-        <button type="button" class="btn btn-outline-danger manage-area-remove" aria-label="Delete {{ $manageAreaName ?: 'new area' }}" title="Delete area"><i class="ti ti-trash" aria-hidden="true"></i><span class="visually-hidden">Delete area</span></button>
+        <div><strong class="manage-area-row-title">{{ $manageAreaName ?: ($manageIsPd ? 'New province' : 'New area') }}</strong>@if(optional($manageArea)->project_type)<span class="manage-area-project">{{ $manageArea->project_type }}</span>@endif</div>
+        <button type="button" class="btn btn-outline-danger manage-area-remove" aria-label="Delete {{ $manageAreaName ?: ($manageIsPd ? 'new province' : 'new area') }}" title="{{ $manageIsPd ? 'Delete province' : 'Delete area' }}"><i class="ti ti-trash" aria-hidden="true"></i><span class="visually-hidden">{{ $manageIsPd ? 'Delete province' : 'Delete area' }}</span></button>
     </div>
     <fieldset class="manage-area-fields">
-        <legend class="visually-hidden">Area details</legend>
+        <legend class="visually-hidden">{{ $manageIsPd ? 'Province details' : 'Area details' }}</legend>
         <input type="hidden" name="rows[{{ $manageIndex }}][id]" value="{{ $manageId }}">
-        <div class="manage-area-assignment">
+        @if($manageIsPd)
+            <div class="manage-area-geography">
+                <div><label for="{{ $managePrefix }}-region">Region <span aria-hidden="true">*</span></label>
+                    <select id="{{ $managePrefix }}-region" class="form-select manage-area-region" name="rows[{{ $manageIndex }}][region_code]" data-placeholder="Search regions..." required>
+                        <option value="">Select region</option>
+                        @if(optional($manageArea)->region_code)<option selected value="{{ $manageArea->region_code }}">{{ $manageArea->region }}</option>@endif
+                    </select>
+                </div>
+                <div><label for="{{ $managePrefix }}-province">Province <span aria-hidden="true">*</span></label>
+                    <select id="{{ $managePrefix }}-province" class="form-select manage-area-province" name="rows[{{ $manageIndex }}][province_code]" data-placeholder="Search provinces..." required {{ optional($manageArea)->region_code ? '' : 'disabled' }}>
+                        <option value="">Select province</option>
+                        @if(optional($manageArea)->province_code)<option selected value="{{ $manageArea->province_code }}">{{ $manageArea->province }}</option>@endif
+                    </select>
+                    <small class="manage-area-province-status" role="status" aria-live="polite">{{ optional($manageArea)->province_code ? 'Entire province is covered.' : 'Choose a region to see its provinces.' }}</small>
+                </div>
+            </div>
+            <input type="hidden" class="manage-area-province-name" name="rows[{{ $manageIndex }}][area_name]" value="{{ $manageAreaName }}">
+            @if($manageId && !optional($manageArea)->province_code)<small class="manage-area-legacy-note">Previous area: {{ $manageAreaName }}. Saving will replace it with the province selected above.</small>@endif
+        @endif
+        <div class="manage-area-assignment {{ $manageIsPd ? 'manage-area-province-details' : '' }}">
+            @if(!$manageIsPd)
             <div><label for="{{ $managePrefix }}-area">Area name <span aria-hidden="true">*</span></label>
                 <select id="{{ $managePrefix }}-area" class="form-select manage-area-select" name="rows[{{ $manageIndex }}][area_name]" required>
                     <option value="">Select area</option>
@@ -25,6 +45,7 @@
                     @foreach($manageOptionNames as $name)<option value="{{ $name }}" {{ $manageAreaName === $name ? 'selected' : '' }}>{{ $name }}</option>@endforeach
                 </select>
             </div>
+            @endif
             <div><label for="{{ $managePrefix }}-amount">Package amount (PHP)</label><input id="{{ $managePrefix }}-amount" class="form-control" type="number" inputmode="decimal" step="0.01" min="0" max="9999999999.99" name="rows[{{ $manageIndex }}][package_amount]" value="{{ optional($manageArea)->package_amount }}" placeholder="0.00"></div>
             <div><label for="{{ $managePrefix }}-joined">Joining date</label><input id="{{ $managePrefix }}-joined" class="form-control" type="date" name="rows[{{ $manageIndex }}][joining_date]" value="{{ optional($manageArea)->joining_date ? \Carbon\Carbon::parse($manageArea->joining_date)->format('Y-m-d') : '' }}"></div>
         </div>

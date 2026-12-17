@@ -36,8 +36,8 @@ class DistributorDirectory
         if ($provincial || !$user || $user->role !== User::ROLE_PROVINCIAL_DISTRIBUTOR) return null;
         if (!$request->attributes->has('directory_visible_areas')) {
             $profile = $user->provincialDistributor ?: $user->ad;
-            $names = $profile ? $profile->areas()->whereNotNull('area_name')->where('area_name', '<>', '')
-                ->pluck('area_name')->unique()->values()->all() : [];
+            if ($profile) $profile->load('areas');
+            $names = app(DistributorTerritories::class)->areaNames($profile)->all();
             $request->attributes->set('directory_visible_areas', $names);
         }
         return $request->attributes->get('directory_visible_areas');

@@ -137,7 +137,8 @@ class TransactionController extends Controller
 
         if ($user->hasAreaDistributorAccess()) {
             $profile = $user->role === 'Provincial Distributor' ? $user->provincialDistributor : $user->ad;
-            $areas = $profile ? $profile->areas()->get(['project_type', 'area_name']) : collect();
+            if ($profile) $profile->load('areas');
+            $areas = app(\App\Services\DistributorTerritories::class)->areaAwards($profile);
         } else {
             $areas = AreaAd::get(['project_type', 'area_name']);
         }

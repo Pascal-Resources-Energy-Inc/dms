@@ -43,7 +43,7 @@ class AdpoPlantOrdersTest extends TestCase
             });
         }
         Schema::table('users', function (Blueprint $table) {
-            foreach (['warehouse', 'access_permissions', 'is_distributor_personnel'] as $column) {
+            foreach (['warehouse', 'access_permissions', 'is_distributor_personnel', 'assigned_distributor_user_id'] as $column) {
                 if (!Schema::hasColumn('users', $column)) $table->string($column)->nullable();
             }
         });
@@ -309,6 +309,143 @@ class AdpoPlantOrdersTest extends TestCase
         $this->assertNull(app(AdpoRouting::class)->warehouseFor($order));
         $this->actingAs($supplier);
         $this->get(route('provincial-distributor.purchase-orders'))->assertOk()->assertSee($order->po_number);
+    }
+
+    public function test_whole_province_pd_award_supplies_covered_ad_areas_and_disengagement_removes_eligibility()
+    {
+        Schema::create('areas', function (Blueprint $table) { $table->increments('id'); $table->string('name'); });
+        Schema::create('area_geographic_coverages', function (Blueprint $table) {
+            $table->increments('id'); $table->integer('area_id'); $table->string('region'); $table->string('province');
+        });
+        $areaId = DB::table('areas')->insertGetId(['name' => 'Area A']);
+        DB::table('area_geographic_coverages')->insert(['area_id' => $areaId, 'region' => 'Region V', 'province' => 'Albay']);
+        $buyer = $this->distributor(User::ROLE_AREA_DISTRIBUTOR, 'Region VII (Central Visayas)');
+        $this->award($buyer, 'Area A');
+        $supplier = $this->distributor(User::ROLE_PROVINCIAL_DISTRIBUTOR, 'Region V (Bicol Region)');
+        $award = $supplier->provincialDistributor->areas()->create(['area_name' => 'Albay — Region V (Bicol Region)',
+            'region_code' => '0500000000', 'region' => 'Region V (Bicol Region)', 'province_code' => '0500500000', 'province' => 'Albay']);
+        $unrelated = $this->distributor(User::ROLE_PROVINCIAL_DISTRIBUTOR, 'Region VII (Central Visayas)');
+        $unrelated->provincialDistributor->areas()->create(['area_name' => 'Cebu — Region VII (Central Visayas)',
+            'region_code' => '0700000000', 'region' => 'Region VII (Central Visayas)', 'province_code' => '0702200000', 'province' => 'Cebu']);
+        $this->actingAs($buyer);
+        $response = $this->get(route('ad-purchase-orders.create'))->assertOk();
+        $this->assertSame([$supplier->id], $response->viewData('provincialDistributors')->pluck('id')->all());
+        $this->assertSame(['Area A'], $response->viewData('provincialDistributorAreas')->get($supplier->id));
+        $this->submitOrder($buyer);
+        $this->assertEquals($supplier->id, AdPurchaseOrder::firstOrFail()->provincial_distributor_id);
+        $award->delete();
+        $this->submitOrder($buyer);
+        $latest = AdPurchaseOrder::orderByDesc('id')->firstOrFail();
+        $this->assertSame('prei_plant', $latest->order_source);
+        $this->assertNull($latest->provincial_distributor_id);
+    }
+
+    public function savedProvinceLocations()
+    {
+        return [
+            ['Region VI (Western Visayas)', 'Negros Occidental', false],
+            [' region 6 ', ' negros   occidental ', false],
+            ['0600000000', '0604500000', false],
+            ['Region VI (Western Visayas)', 'Negros Occidental', true],
+        ];
+    }
+
+    private function provinceSupplier($name, $region = 'Region VI (Western Visayas)', $province = 'Negros Occidental')
+    {
+        // The PD's address differs: eligibility must use the awarded province.
+        $supplier = $this->distributor(User::ROLE_PROVINCIAL_DISTRIBUTOR, 'Region V (Bicol Region)', ['location_province' => 'Albay']);
+        $supplier->update(['name' => $name]);
+        $supplier->provincialDistributor->areas()->create(['area_name' => $province.' - '.$region,
+            'region' => $region, 'province' => $province,
+            'region_code' => $region === 'Region VI (Western Visayas)' ? '0600000000' : '0700000000',
+            'province_code' => $province === 'Negros Occidental' ? '0604500000' : '0603000000']);
+        return $supplier;
+    }
+
+    /** @dataProvider savedProvinceLocations */
+    public function test_ad_saved_location_shows_the_matching_pd_name_and_can_submit_without_catalog_coverage($region, $province, $personnel)
+    {
+        $owner = $this->distributor(User::ROLE_AREA_DISTRIBUTOR, $region, ['location_province' => $province]);
+        $this->award($owner, 'Area A'); $this->award($owner, 'Area B');
+        $buyer = $owner;
+        if ($personnel) {
+            $buyer = (new User(['role' => User::ROLE_AREA_DISTRIBUTOR, 'name' => 'AD Personnel']))->forceFill([
+                'is_distributor_personnel' => true, 'assigned_distributor_user_id' => $owner->id,
+                'access_permissions' => json_encode(['purchase_orders' => ['adpo' => ['view', 'add']]]),
+            ]);
+            $buyer->save();
+        }
+        $supplier = $this->provinceSupplier('Matching Province PD');
+        $this->provinceSupplier('Different Province PD', 'Region VI (Western Visayas)', 'Iloilo');
+        $this->actingAs($buyer);
+        $response = $this->get(route('ad-purchase-orders.create'))->assertOk();
+        $this->assertSame([$supplier->id], $response->viewData('provincialDistributors')->pluck('id')->all());
+        $this->assertSame(['Area A', 'Area B'], $response->viewData('provincialDistributorAreas')->get($supplier->id));
+        $this->assertSame('provincial_distributor', $response->viewData('selectedOrderSource'));
+        $dom = new \DOMDocument; @$dom->loadHTML($response->getContent()); $xpath = new \DOMXPath($dom);
+        $this->assertSame('Matching Province PD', $xpath->query('//*[@id="orderSourceLabel"]')->item(0)->textContent);
+        $this->assertSame((string) $supplier->id, $xpath->query('//select[@name="provincial_distributor_id"]/option[@selected]')->item(0)->getAttribute('value'));
+        $this->submitOrder($buyer, ['authorized_territory' => 'Area B', 'order_source' => 'prei_plant']);
+        $order = AdPurchaseOrder::firstOrFail();
+        $this->assertSame('provincial_distributor', $order->order_source);
+        $this->assertEquals($supplier->id, $order->provincial_distributor_id);
+        $this->assertSame('Area B', $order->authorized_territory);
+        $this->actingAs($supplier);
+        $this->get(route('provincial-distributor.purchase-orders'))->assertOk()->assertSee($order->po_number);
+    }
+
+    public function test_location_matching_keeps_inactive_removed_and_wrong_location_pds_unavailable_and_ignores_forged_location()
+    {
+        $buyer = $this->distributor(User::ROLE_AREA_DISTRIBUTOR, 'Region VI (Western Visayas)', ['location_province' => 'Negros Occidental']);
+        $this->award($buyer, 'Area A');
+        foreach (['inactive', 'deleted', 'personnel', 'disengaged', 'wrong_region', 'wrong_province'] as $state) {
+            $supplier = $this->provinceSupplier('Unavailable '.$state,
+                $state === 'wrong_region' ? 'Region VII (Central Visayas)' : 'Region VI (Western Visayas)',
+                $state === 'wrong_province' ? 'Iloilo' : 'Negros Occidental');
+            if ($state === 'inactive') $supplier->provincialDistributor->update(['status' => 'Inactive']);
+            if ($state === 'deleted') $supplier->provincialDistributor->delete();
+            if ($state === 'personnel') $supplier->forceFill(['is_distributor_personnel' => true])->save();
+            if ($state === 'disengaged') $supplier->provincialDistributor->areas()->delete();
+        }
+        $this->actingAs($buyer);
+        $this->assertCount(0, $this->get(route('ad-purchase-orders.create'))->assertOk()->viewData('provincialDistributors'));
+        $this->submitOrder($buyer, ['order_source' => 'provincial_distributor', 'provincial_distributor_id' => $supplier->id,
+            'location_region' => 'Region VI (Western Visayas)', 'location_province' => 'Iloilo']);
+        $order = AdPurchaseOrder::firstOrFail();
+        $this->assertSame('prei_plant', $order->order_source);
+        $this->assertNull($order->provincial_distributor_id);
+    }
+
+    public function test_ad_can_choose_between_location_matched_pds_and_submit_without_area_mapping()
+    {
+        $buyer = $this->distributor(User::ROLE_AREA_DISTRIBUTOR, 'Region VI (Western Visayas)', ['location_province' => 'Negros Occidental']);
+        $first = $this->provinceSupplier('PD Alpha');
+        $selected = $this->provinceSupplier('PD Zeta');
+        $this->actingAs($buyer);
+        $response = $this->get(route('ad-purchase-orders.create', ['provincial_distributor_id' => $selected->id]))->assertOk();
+        $this->assertSame([$first->id, $selected->id], $response->viewData('provincialDistributors')->pluck('id')->all());
+        $dom = new \DOMDocument; @$dom->loadHTML($response->getContent()); $xpath = new \DOMXPath($dom);
+        $this->assertSame('PD Zeta', $xpath->query('//*[@id="orderSourceLabel"]')->item(0)->textContent);
+        $this->submitOrder($buyer, ['authorized_territory' => '', 'provincial_distributor_id' => $selected->id]);
+        $this->assertEquals($selected->id, AdPurchaseOrder::firstOrFail()->provincial_distributor_id);
+    }
+
+    public function test_location_matches_are_rechecked_at_submission_and_both_saved_location_fields_are_required()
+    {
+        $buyer = $this->distributor(User::ROLE_AREA_DISTRIBUTOR, 'Region VI (Western Visayas)', ['location_province' => 'Negros Occidental']);
+        $this->award($buyer, 'Area A');
+        $supplier = $this->provinceSupplier('Matching PD');
+        $this->actingAs($buyer);
+        $this->assertCount(1, $this->get(route('ad-purchase-orders.create'))->assertOk()->viewData('provincialDistributors'));
+        $supplier->provincialDistributor->areas()->delete();
+        $this->submitOrder($buyer, ['order_source' => 'provincial_distributor', 'provincial_distributor_id' => $supplier->id]);
+        $this->assertSame('prei_plant', AdPurchaseOrder::firstOrFail()->order_source);
+        $this->provinceSupplier('Another matching PD');
+        foreach (['location_region', 'location_province'] as $field) {
+            $buyer->ad->update(['location_region' => 'Region VI (Western Visayas)', 'location_province' => 'Negros Occidental', $field => null]);
+            $buyer->unsetRelation('ad');
+            $this->assertCount(0, $this->get(route('ad-purchase-orders.create'))->assertOk()->viewData('provincialDistributors'));
+        }
     }
 
     public function test_ad_supplier_changes_with_the_order_territory_and_falls_back_to_plant_when_uncovered()

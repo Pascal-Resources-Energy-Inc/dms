@@ -40,7 +40,8 @@ class DistributorProjectAreas
             'rows.*' => 'array',
             'rows.*.id' => 'nullable|integer|distinct',
             'rows.*.project_type' => 'nullable|string|max:100',
-            'rows.*.area_name' => 'required|string|max:255',
+            'rows.*.area_name' => ($profile instanceof ProvincialDistributor ? 'nullable' : 'required').'|string|max:255',
+            'province_awards' => 'nullable|boolean',
             'rows.*.joining_date' => 'nullable|date_format:Y-m-d',
             'rows.*.package_amount' => 'nullable|numeric|min:0|max:9999999999.99',
             'rows.*.business_name' => 'nullable|string|max:255',
@@ -77,11 +78,26 @@ class DistributorProjectAreas
             if ($project && !in_array($project, $selected, true) && (!$area || $project !== $area->project_type)) {
                 throw ValidationException::withMessages(["rows.{$index}.project_type" => 'Select this project in the distributor Project Tag field first.']);
             }
-            $name = trim($row['area_name']);
+            $province = null;
+            if ($profile instanceof ProvincialDistributor && (filter_var($request->input('province_awards'), FILTER_VALIDATE_BOOLEAN)
+                || array_key_exists('region_code', $row) || array_key_exists('province_code', $row))) {
+                $request->validate([
+                    "rows.{$index}.region_code" => 'required|string|max:20',
+                    "rows.{$index}.province_code" => 'required|string|max:20',
+                ], ["rows.{$index}.region_code.required" => 'Select a region for each awarded province.',
+                    "rows.{$index}.province_code.required" => 'Select a province for each award.']);
+                $province = app(ProvincialAwardLocations::class)->resolve($row['region_code'], $row['province_code'], "rows.{$index}");
+            }
+            $name = $province ? $province['area_name'] : trim($row['area_name'] ?? '');
             if ($name === '') {
                 throw ValidationException::withMessages(["rows.{$index}.area_name" => 'Select an awarded area.']);
             }
             $validatedRow = ['id' => $id, 'project_type' => $project, 'area_name' => $name, 'joining_date' => ($row['joining_date'] ?? null) ?: null];
+            if ($province) {
+                $validatedRow = array_merge($validatedRow, $province);
+            } elseif ($area && filled($area->province_code) && $name !== $area->area_name) {
+                throw ValidationException::withMessages(["rows.{$index}.area_name" => 'Change this province in Manage Awarded Areas.']);
+            }
             if (array_key_exists('package_amount', $row)) {
                 $validatedRow['package_amount'] = $row['package_amount'] !== null && $row['package_amount'] !== ''
                     ? number_format((float) $row['package_amount'], 2, '.', '')
@@ -120,6 +136,28 @@ class DistributorProjectAreas
             $rows[] = $validatedRow;
         }
 
+        if ($profile instanceof ProvincialDistributor) {
+            $submitted = collect($rows)->keyBy('id');
+            $provinceAssignments = [];
+            foreach ($existing as $area) {
+                if (in_array((int) $area->id, $removed, true)) continue;
+                $row = $submitted->get($area->id);
+                $code = $row['province_code'] ?? $area->province_code;
+                if (!$code) continue;
+                $project = $row ? $row['project_type'] : $area->project_type;
+                $provinceAssignments[($project ?? '').'|'.$code][] = !$row
+                    || ((string) $code === (string) $area->province_code && $project === $area->project_type);
+            }
+            foreach ($rows as $row) {
+                if (!$row['id'] && !empty($row['province_code'])) $provinceAssignments[($row['project_type'] ?? '').'|'.$row['province_code']][] = false;
+            }
+            foreach ($provinceAssignments as $assignments) {
+                if (count($assignments) > 1 && in_array(false, $assignments, true)) {
+                    throw ValidationException::withMessages(['rows' => 'Each province can be awarded only once per project.']);
+                }
+            }
+        }
+
         return ['rows' => $rows, 'removed_ids' => $removed];
     }
 
@@ -141,6 +179,11 @@ class DistributorProjectAreas
                 ];
                 foreach (['package_amount', 'business_name', 'business_type', 'nature_of_business'] as $field) {
                     if (array_key_exists($field, $row)) $attributes[$field] = $row[$field];
+                }
+                if ($isPd) {
+                    foreach (['region_code', 'region', 'province_code', 'province'] as $field) {
+                        if (array_key_exists($field, $row)) $attributes[$field] = $row[$field];
+                    }
                 }
                 if (!empty($row['offer_sheet'])) {
                     $file = $row['offer_sheet'];

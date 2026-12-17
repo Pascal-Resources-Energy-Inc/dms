@@ -653,7 +653,7 @@ class DealerController extends Controller
         $user->loadMissing($relation . '.areas.distributor');
         $distributor = $user->{$relation};
 
-        return $distributor ? $distributor->areas->filter(function ($award) {
+        return $distributor ? app(\App\Services\DistributorTerritories::class)->areaAwards($distributor)->filter(function ($award) {
             return filled($award->area_name);
         })->unique('area_name')->values() : collect();
     }

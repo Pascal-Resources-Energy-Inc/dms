@@ -5,6 +5,7 @@
     .manage-area-modal .manage-area-shell { max-height: calc(100vh - 32px); max-height: calc(100dvh - 32px); border: 0; border-radius: 14px; overflow: hidden; }
     .manage-area-form { display: flex; flex-direction: column; min-height: 0; overflow: hidden; }
     .manage-area-header, .manage-area-footer { flex: 0 0 auto; padding: 20px 24px; background: #fff; border-color: var(--ma-border); }
+    .manage-area-header { display: flex; align-items: center; justify-content: space-between; }
     .manage-area-header .modal-title { font-size: 20px; font-weight: 700; line-height: 1.3; }
     .manage-area-header p, .manage-area-toolbar p { color: var(--ma-muted); margin: 4px 0 0; font-size: 13px; }
     .manage-area-header > div { min-width: 0; overflow-wrap: anywhere; }
@@ -26,6 +27,13 @@
     .manage-area-remove:hover { background: #fff1f2 !important; }
     .manage-area-fields { min-width: 0; margin: 0; padding: 18px; border: 0; }
     .manage-area-assignment { display: grid; grid-template-columns: 2fr 1fr 1fr; gap: 16px; }
+    .manage-area-geography, .manage-area-assignment.manage-area-province-details { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; }
+    .manage-area-geography { padding-bottom: 18px; margin-bottom: 18px; border-bottom: 1px solid #edf1f5; }
+    .manage-area-geography > div { min-width: 0; }
+    .manage-area-province-notice { display: flex; align-items: center; justify-content: space-between; gap: 12px; border: 1px solid #d8e8f5; background: #edf6fd; padding: 12px 16px; margin-bottom: 16px; border-radius: 8px; font-size: 13px; }
+    .manage-area-province-notice p { margin: 4px 0 0; color: var(--ma-muted); }
+    .manage-area-location-status { display: block; margin-top: 4px; color: #9c2838; }
+    .manage-area-row .manage-area-legacy-note { margin: 0 0 16px; padding: 10px 12px; border-radius: 6px; background: #fff8e9; color: #785822; }
     .manage-area-business { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; margin-top: 18px; }
     .manage-area-assignment > div, .manage-area-business > div, .manage-area-file > div { min-width: 0; }
     .manage-area-row label { display: block; margin-bottom: 6px; color: #30475e; font-size: 13px; font-weight: 600; }
@@ -62,6 +70,7 @@
         .manage-area-assignment { grid-template-columns: 1fr 1fr; }
         .manage-area-assignment > div:first-child { grid-column: 1 / -1; }
         .manage-area-business, .manage-area-file { grid-template-columns: 1fr; }
+        .manage-area-assignment.manage-area-province-details > div:first-child { grid-column: auto; }
         .manage-area-header, .manage-area-footer, .manage-area-body { padding: 16px; }
         .manage-area-save-hint { display: none; }
         .manage-area-footer { justify-content: flex-end; }
@@ -71,6 +80,8 @@
         .manage-area-modal .manage-area-shell { max-height: calc(100vh - 16px); max-height: calc(100dvh - 16px); border-radius: 10px; }
         .manage-area-header .modal-title { font-size: 17px; }
         .manage-area-assignment { grid-template-columns: 1fr; }
+        .manage-area-geography, .manage-area-assignment.manage-area-province-details { grid-template-columns: 1fr; }
+        .manage-area-province-notice { align-items: flex-start; flex-direction: column; }
         .manage-area-row-header, .manage-area-fields, .manage-area-disengagement { padding: 12px; }
         .manage-area-toolbar { align-items: flex-start; flex-wrap: wrap; gap: 10px; }
         .manage-area-toolbar .btn { width: 100%; }
@@ -88,13 +99,13 @@
         if (!window.jQuery) return setTimeout(init, 50);
         if (window.manageAreaManagerReady) return;
         window.manageAreaManagerReady = true;
-        var $ = window.jQuery, nextIndex = Date.now();
+        var $ = window.jQuery, nextIndex = Date.now(), locationRequests = {};
 
         function refresh(form) {
             var rows = form.querySelectorAll('.manage-area-rows > .manage-area-row');
             form.querySelector('.manage-area-count').textContent = Array.from(rows).filter(function (row) { return !row.classList.contains('is-removing'); }).length;
             form.querySelector('.manage-area-empty').hidden = rows.length > 0;
-            var selects = $(form).find('.manage-area-fields:not(:disabled) .manage-area-select');
+            var selects = $(form).find('.manage-area-fields:not(:disabled) .manage-area-select, .manage-area-fields:not(:disabled) .manage-area-province');
             var names = selects.map(function () { return String(this.value).trim().toLowerCase(); }).get();
             selects.each(function () {
                 var own = this.value.trim().toLowerCase();
@@ -107,11 +118,72 @@
         }
         function selectAreas(scope) {
             if (!$.fn.select2) return;
-            $(scope).find('.manage-area-select').each(function () {
+            $(scope).find('.manage-area-select, .manage-area-region, .manage-area-province').each(function () {
                 if ($(this).data('select2')) return;
-                $(this).select2({ width: '100%', dropdownParent: $(this).closest('.manage-area-modal'), placeholder: 'Select area', allowClear: true });
+                $(this).select2({ width: '100%', dropdownParent: $(this).closest('.manage-area-modal'), placeholder: this.dataset.placeholder || 'Select area', allowClear: true });
             });
         }
+        function locationList(form, region) {
+            var url = form.querySelector('.manage-area-location-url').value;
+            var key = url + (region ? '?region=' + encodeURIComponent(region) : '');
+            if (!locationRequests[key]) {
+                locationRequests[key] = $.getJSON(key).then(function (response) { return response.locations; });
+                locationRequests[key].fail(function () { delete locationRequests[key]; });
+            }
+            return locationRequests[key];
+        }
+        function locationOptions(select, locations, placeholder, selected) {
+            select.textContent = '';
+            select.add(new Option(placeholder, ''));
+            locations.forEach(function (location) { select.add(new Option(location.name, location.code)); });
+            select.value = selected || '';
+            $(select).trigger('change.select2');
+        }
+        function provinceTitle(row) {
+            var region = row.querySelector('.manage-area-region'), province = row.querySelector('.manage-area-province');
+            var title = province.value && region.value ? province.options[province.selectedIndex].text + ' — ' + region.options[region.selectedIndex].text : 'New province';
+            row.querySelector('.manage-area-row-title').textContent = title;
+            row.querySelector('.manage-area-province-name').value = province.value ? title : '';
+            row.querySelector('.manage-area-remove').setAttribute('aria-label', 'Delete ' + title);
+        }
+        function loadProvinces(row, keepSelection) {
+            var form = row.closest('form'), region = row.querySelector('.manage-area-region'), province = row.querySelector('.manage-area-province');
+            var selected = keepSelection ? province.value : '', version = (row.locationVersion || 0) + 1;
+            row.locationVersion = version;
+            province.disabled = true;
+            if (!keepSelection) { locationOptions(province, [], 'Select province', ''); provinceTitle(row); refresh(form); }
+            var status = row.querySelector('.manage-area-province-status');
+            status.textContent = region.value ? 'Loading provinces…' : 'Choose a region to see its provinces.';
+            if (!region.value) return;
+            locationList(form, region.value).done(function (locations) {
+                if (!row.isConnected || row.locationVersion !== version) return;
+                locationOptions(province, locations, 'Select province', selected);
+                province.disabled = false;
+                $(province).trigger('change.select2');
+                status.textContent = 'Entire province is covered.';
+                if (province.value) provinceTitle(row);
+                refresh(form);
+            }).fail(function () {
+                if (!row.isConnected || row.locationVersion !== version) return;
+                status.textContent = 'Could not load provinces. Select Retry locations above.';
+                form.querySelector('.manage-area-locations-retry').hidden = false;
+            });
+        }
+        function loadRegions(form, scope) {
+            if (!form.querySelector('.manage-area-location-url')) return;
+            var status = form.querySelector('.manage-area-location-status'), retry = form.querySelector('.manage-area-locations-retry');
+            status.textContent = 'Loading regions…'; retry.hidden = true;
+            return locationList(form).done(function (locations) {
+                $(scope || form).find('.manage-area-region').each(function () {
+                    locationOptions(this, locations, 'Select region', this.value);
+                    if (this.value) loadProvinces(this.closest('.manage-area-row'), true);
+                });
+                status.textContent = '';
+            }).fail(function () { status.textContent = 'Locations could not be loaded. Please retry.'; retry.hidden = false; });
+        }
+        $(document).on('change', '.manage-area-region', function () { loadProvinces(this.closest('.manage-area-row'), false); });
+        $(document).on('change', '.manage-area-province', function () { provinceTitle(this.closest('.manage-area-row')); refresh(this.closest('form')); });
+        $(document).on('click', '.manage-area-locations-retry', function () { loadRegions(this.closest('form')); });
         function copyBusiness(row, kind) {
             var form = row.closest('form');
             var checkbox = row.querySelector('.manage-area-same-' + kind);
@@ -135,8 +207,10 @@
             form.querySelector('.manage-area-rows').appendChild(fragment);
             selectAreas(row); refresh(form);
             row.scrollIntoView({ block: 'nearest' });
-            if ($.fn.select2) $(row).find('.manage-area-select').select2('open');
-            else row.querySelector('.manage-area-select').focus();
+            var firstSelect = row.querySelector('.manage-area-select, .manage-area-region');
+            function focusSelection() { if (!row.isConnected) return; if ($.fn.select2) $(firstSelect).select2('open'); else firstSelect.focus(); }
+            var locations = loadRegions(form, row);
+            if (locations) locations.done(focusSelection); else focusSelection();
         });
         $(document).on('change', '.manage-area-same-name, .manage-area-same-nature', function () {
             copyBusiness(this.closest('.manage-area-row'), this.classList.contains('manage-area-same-name') ? 'name' : 'nature');
@@ -150,7 +224,7 @@
         $(document).on('click', '.manage-area-remove', function () {
             var row = this.closest('.manage-area-row'), form = row.closest('form');
             if (!row.dataset.areaId) {
-                if ($.fn.select2 && $(row).find('.manage-area-select').data('select2')) $(row).find('.manage-area-select').select2('destroy');
+                $(row).find('.manage-area-select, .manage-area-region, .manage-area-province').each(function () { if ($.fn.select2 && $(this).data('select2')) $(this).select2('destroy'); });
                 row.remove(); refresh(form); form.querySelector('.manage-area-add').focus(); return;
             }
             row.classList.add('is-removing');
@@ -178,7 +252,7 @@
             this.setCustomValidity(this.files[0] && this.files[0].size > 10 * 1024 * 1024 ? 'Choose an offer sheet of 10 MB or less.' : '');
             this.reportValidity();
         });
-        $(document).on('shown.bs.modal', '.manage-area-modal', function () { selectAreas(this); refresh(this.querySelector('form')); });
+        $(document).on('shown.bs.modal', '.manage-area-modal', function () { var form = this.querySelector('form'); selectAreas(this); refresh(form); loadRegions(form); });
         $(document).on('submit', '.manage-area-form', function (event) {
             event.preventDefault();
             var form = this, button = form.querySelector('.manage-area-save'), errors = form.querySelector('.manage-area-errors');

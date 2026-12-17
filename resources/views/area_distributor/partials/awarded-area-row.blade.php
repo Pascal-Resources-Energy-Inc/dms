@@ -17,10 +17,29 @@
     <input type="hidden" class="ad-row-id" name="rows[{{ $areaIndex }}][id]" value="{{ $area->id }}">
     <input type="hidden" class="ad-row-project-value" name="rows[{{ $areaIndex }}][project_type]" value="{{ $area->project_type }}">
     <div class="ad-area-heading">
-        <div><strong>Awarded area</strong><small>{{ $area->project_type ?: 'No project assigned' }}</small></div>
-        <button type="button" class="btn btn-outline-danger ad-remove-project-row" aria-label="Remove awarded area"><i class="ti ti-trash" aria-hidden="true"></i> Remove</button>
+        <div><strong class="ad-award-row-title">{{ $editProvinceAwards ? ($area->area_name ?: 'New province') : 'Awarded area' }}</strong><small>{{ $area->project_type ?: 'No project assigned' }}</small></div>
+        <button type="button" class="btn btn-outline-danger ad-remove-project-row" aria-label="{{ $editProvinceAwards ? 'Remove awarded province' : 'Remove awarded area' }}"><i class="ti ti-trash" aria-hidden="true"></i> <span>Remove</span></button>
     </div>
-    <div class="ad-area-fields">
+    <div class="ad-area-fields {{ $editProvinceAwards ? 'ad-province-award-fields' : '' }}">
+        @if($editProvinceAwards)
+            <div class="ad-province-selection">
+                <div><label class="form-label" for="ad_award_region_{{ $ad->id }}_{{ $areaIndex }}">Region <span class="text-danger">*</span></label>
+                    <select id="ad_award_region_{{ $ad->id }}_{{ $areaIndex }}" class="form-select select2 ad-row-region" name="rows[{{ $areaIndex }}][region_code]" data-placeholder="Search regions..." required>
+                        <option value="">Select region</option>
+                        @if(!empty($area->region_code))<option selected value="{{ $area->region_code }}">{{ $area->region ?? (optional($savedArea)->region_code === $area->region_code ? $savedArea->region : 'Selected region') }}</option>@endif
+                    </select>
+                </div>
+                <div><label class="form-label" for="ad_award_province_{{ $ad->id }}_{{ $areaIndex }}">Province <span class="text-danger">*</span></label>
+                    <select id="ad_award_province_{{ $ad->id }}_{{ $areaIndex }}" class="form-select select2 ad-row-province" name="rows[{{ $areaIndex }}][province_code]" data-placeholder="Search provinces..." required {{ empty($area->region_code) ? 'disabled' : '' }}>
+                        <option value="">Select province</option>
+                        @if(!empty($area->province_code))<option selected value="{{ $area->province_code }}">{{ $area->province ?? (optional($savedArea)->province_code === $area->province_code ? $savedArea->province : 'Selected province') }}</option>@endif
+                    </select>
+                    <small class="ad-award-province-status" role="status" aria-live="polite">{{ empty($area->province_code) ? 'Choose a region to see its provinces.' : 'Entire province is covered.' }}</small>
+                </div>
+                @if($area->id && empty($area->province_code))<small class="ad-award-previous-area">Previous area: {{ $area->area_name }}. Saving will replace it with the province selected above.</small>@endif
+            </div>
+            <input type="hidden" class="ad-row-area-name" name="rows[{{ $areaIndex }}][area_name]" value="{{ $area->area_name }}">
+        @else
         <div class="ad-area-selection">
             <label class="form-label" for="ad_area_name_{{ $ad->id }}_{{ $areaIndex }}">Awarded area <span class="text-danger">*</span></label>
             <select class="form-select ad-row-area-name select2" id="ad_area_name_{{ $ad->id }}_{{ $areaIndex }}" name="rows[{{ $areaIndex }}][area_name]" data-placeholder="Search awarded areas..." required>
@@ -30,6 +49,7 @@
                 @endforeach
             </select>
         </div>
+        @endif
         <div>
             <label class="form-label" for="ad_area_date_{{ $ad->id }}_{{ $areaIndex }}">Joining date</label>
             <input type="date" class="form-control" id="ad_area_date_{{ $ad->id }}_{{ $areaIndex }}" name="rows[{{ $areaIndex }}][joining_date]" value="{{ $restoreProjectAreas ? $area->joining_date : ($area->joining_date ? \Carbon\Carbon::parse($area->joining_date)->format('Y-m-d') : '') }}">

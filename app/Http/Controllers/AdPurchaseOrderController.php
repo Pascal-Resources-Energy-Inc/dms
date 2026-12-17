@@ -337,9 +337,9 @@ class AdPurchaseOrderController extends Controller
         $provincialDistributors = $this->provincialDistributorQueryFor($user, $ad)
             ->with(['provincialDistributor.areas', 'ad.areas'])->orderBy('name')->orderBy('id')
             ->get(['id', 'name']);
-        $provincialDistributorAreas = $provincialDistributors->mapWithKeys(function ($supplier) use ($territoryOptions) {
+        $provincialDistributorAreas = $provincialDistributors->mapWithKeys(function ($supplier) use ($territoryOptions, $ad) {
             $profile = $supplier->provincialDistributor ?: $supplier->ad;
-            return [$supplier->id => $this->territoryOptions($profile)->intersect($territoryOptions)->values()->all()];
+            return [$supplier->id => app(\App\Services\DistributorTerritories::class)->orderAreaNames($profile, $ad)->intersect($territoryOptions)->values()->all()];
         });
         $selectedTerritory = old('authorized_territory', $territoryOptions->count() === 1 ? $territoryOptions->first() : '');
         $eligibleSuppliers = $provincialDistributors->filter(function ($supplier) use ($selectedTerritory, $provincialDistributorAreas, $isAdmin) {
@@ -2154,7 +2154,7 @@ class AdPurchaseOrderController extends Controller
 
     /**
      * Area Distributors may submit an order to a Provincial Distributor only
-     * when both accounts are assigned to at least one of the same areas.
+     * through a shared area or a PD province award matching the AD's saved region and province.
      */
     private function provincialDistributorQueryFor(User $user, $ad, $territory = null)
     {
@@ -2166,15 +2166,18 @@ class AdPurchaseOrderController extends Controller
         if (!in_array($user->role, [User::ROLE_AREA_DISTRIBUTOR, 'Admin'], true)) return $query->whereRaw('1 = 0');
 
         $areaNames = $territory ? collect([$territory]) : $this->territoryOptions($ad);
-        if ($user->role !== 'Admin' && $areaNames->isEmpty()) {
-            return $query->whereRaw('1 = 0');
-        }
-
-        $matchingProfile = function ($profile) use ($user, $areaNames) {
+        $provinceAwardIds = $user->role === 'Admin' ? [] : app(\App\Services\DistributorTerritories::class)->matchingProvinceAwardIds($areaNames->all(), $ad);
+        if ($user->role !== 'Admin' && $areaNames->isEmpty() && !$provinceAwardIds) return $query->whereRaw('1 = 0');
+        $matchingProfile = function ($profile) use ($user, $areaNames, $provinceAwardIds) {
             $profile->where('status', 'Active');
             if ($user->role !== 'Admin') {
-                $profile->whereHas('areas', function ($areas) use ($areaNames) {
-                    $areas->whereIn('area_name', $areaNames->all());
+                $profile->whereHas('areas', function ($areas) use ($areaNames, $provinceAwardIds) {
+                    $areas->where(function ($matching) use ($areaNames, $provinceAwardIds) {
+                        $matching->whereIn('area_name', $areaNames->all());
+                        if ($matching->getModel() instanceof \App\ProvincialDistributorArea && $provinceAwardIds) {
+                            $matching->orWhereIn('id', $provinceAwardIds);
+                        }
+                    });
                 });
             }
         };

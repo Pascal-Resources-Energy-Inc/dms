@@ -161,6 +161,7 @@ Route::get('ad/{id}/areas/{area}/offer-sheet', 'DistributorOfferSheetController@
 // Provincial Distributor
 Route::get('/pds','ProvincialDistributorController@index')->name('pds');
 Route::get('/pds/data', 'ProvincialDistributorController@datatable')->name('pds.data');
+Route::get('/pds/award-locations', 'ProvincialDistributorController@awardLocations')->name('pds.award-locations');
 Route::get('/pds/{id}/modal/{modal}', 'ProvincialDistributorController@directoryModal')->name('pds.modal');
 Route::get('/pds/{id}', 'ProvincialDistributorController@view')->name('pd.view');
 Route::post('/pds', 'ProvincialDistributorController@store')->name('pds.store');
@@ -281,6 +282,7 @@ Route::get('/users/data', 'UserController@datatable')->name('users.data');
 
 Route::get('/users','UserController@index')->name('users');
 Route::post('/new-user','UserController@store')->name('new-admin');
+Route::get('/users/award-locations', 'UserController@awardLocations')->name('users.award-locations');
 Route::post('/users/mobile-otp/send', 'UserController@sendMobileOtp')->name('users.mobile-otp.send');
 Route::post('/users/mobile-otp/verify', 'UserController@verifyMobileOtp')->name('users.mobile-otp.verify');
 Route::post('/generate-partner-code', 'UserController@generatePartnerCode')->name('generate.partner.code');

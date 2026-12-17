@@ -83,6 +83,17 @@ class DistributorDirectoryTest extends TestCase
     }
 
     /** @dataProvider directories */
+    public function test_table_shows_saved_award_names_instead_of_empty_location_badges($pd, $route)
+    {
+        $this->profile($pd, 'Award labels', [], ['North', 'South & East', "Negros Occidental \u{2014} Region VI (Western Visayas)", "Pe\u{00f1}ablanca"]);
+        $json = $this->draw($route)->assertOk()->json();
+        $this->assertStringContainsString('NORTH', $json['data'][0]['awards']);
+        $this->assertStringContainsString('SOUTH &amp; EAST', $json['data'][0]['awards']);
+        $this->assertStringContainsString("NEGROS OCCIDENTAL \u{2014} REGION VI (WESTERN VISAYAS)", $json['data'][0]['awards']);
+        $this->assertStringContainsString("PE\u{00d1}ABLANCA", $json['data'][0]['awards']);
+    }
+
+    /** @dataProvider directories */
     public function test_filters_search_awards_and_return_correct_filtered_counts($pd, $route)
     {
         $first = $this->profile($pd, 'Alpha', ['status' => 'Inactive', 'location_region' => 'Region VII'], ['South']);

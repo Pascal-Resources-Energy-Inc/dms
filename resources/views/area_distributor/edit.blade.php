@@ -1,4 +1,5 @@
-<div id="edit_area_distributor-{{ $ad->id }}" class="modal fade modal-select2 ad-edit-modal" tabindex="-1" aria-labelledby="editAreaDistributorTitle-{{ $ad->id }}" aria-hidden="true" style="display: none;">
+@php $editProvinceAwards = $ad instanceof \App\ProvincialDistributor; @endphp
+<div id="edit_area_distributor-{{ $ad->id }}" class="modal fade modal-select2 ad-edit-modal" tabindex="-1" aria-labelledby="editAreaDistributorTitle-{{ $ad->id }}" aria-hidden="true" style="display: none;" @if($editProvinceAwards) data-province-location-url="{{ route('pds.award-locations') }}" @endif>
     <div class="modal-dialog modal-xl modal-dialog-scrollable">
         <div class="modal-content">
             <div class="modal-header d-flex align-items-center">
@@ -26,7 +27,7 @@
                                 ? (array) old('type', [])
                                 : \App\Services\DistributorProjectAreas::projectTags($profileUser);
                             $projectAreaRows = $restoreProjectAreas
-                                ? collect(old('rows', []))->filter(function ($row) { return is_array($row); })->map(function ($row) { return (object) array_merge(['id' => null, 'project_type' => null, 'area_name' => '', 'joining_date' => null, 'package_amount' => null, 'business_name' => null, 'business_type' => null, 'nature_of_business' => null], $row); })->values()
+                                ? collect(old('rows', []))->filter(function ($row) { return is_array($row); })->map(function ($row) { return (object) array_merge(['id' => null, 'project_type' => null, 'area_name' => '', 'region_code' => null, 'region' => null, 'province_code' => null, 'province' => null, 'joining_date' => null, 'package_amount' => null, 'business_name' => null, 'business_type' => null, 'nature_of_business' => null], $row); })->values()
                                 : $ad->areas->values();
                             $profileNameParts = preg_split('/\s+/', trim((string) $ad->name), 3);
                             $profileFirstName = optional($profileUser)->first_name ?: ($profileNameParts[0] ?? '');
@@ -367,22 +368,26 @@
                             </select>
                         </div>
                         <input type="hidden" name="sync_project_areas" value="1">
+                        @if($editProvinceAwards)<input type="hidden" name="province_awards" value="1">@endif
                         <div id="dynamic-area-wrapper-{{ $ad->id }}" class="col-md-12 business-fields ad-awarded-area-wrapper">
                             <div class="ad-awarded-area-card">
                                 <div class="d-flex justify-content-between align-items-center flex-wrap gap-2 mb-3">
                                     <div class="ad-awarded-area-title">
                                         <i class="ti ti-map-pin"></i>
                                         <div>
-                                            <span>Awarded Areas Per Project</span>
-                                            <small>Manage the business details, package amount, and offer sheet for each area.</small>
+                                            <span>{{ $editProvinceAwards ? 'Awarded Provinces Per Project' : 'Awarded Areas Per Project' }}</span>
+                                            <small>{{ $editProvinceAwards ? 'Choose the region and province for each award, then update its business details and offer sheet.' : 'Manage the business details, package amount, and offer sheet for each area.' }}</small>
                                         </div>
                                     </div>
                                     <button type="button"
                                             class="btn btn-sm btn-primary ad-add-project-row"
                                             data-ad-id="{{ $ad->id }}">
-                                        <i class="ti ti-plus"></i> Add area
+                                        <i class="ti ti-plus"></i> {{ $editProvinceAwards ? 'Add province' : 'Add area' }}
                                     </button>
                                 </div>
+                                @if($editProvinceAwards)
+                                    <div class="ad-province-notice"><div><strong>Whole-province coverage</strong><p>Each award covers the entire selected province.</p><small class="ad-province-location-status" role="status" aria-live="polite"></small></div><button type="button" class="btn btn-outline-primary ad-province-retry" hidden>Retry locations</button></div>
+                                @endif
                                 <div id="projectRows-{{ $ad->id }}" class="ad-project-rows">
                                     @foreach($projectAreaRows as $areaIndex => $area)
                                         @include('area_distributor.partials.awarded-area-row')
@@ -391,12 +396,12 @@
                                 <template id="ad-area-row-template-{{ $ad->id }}">
                                     @include('area_distributor.partials.awarded-area-row', [
                                         'areaIndex' => '__INDEX__', 'restoreProjectAreas' => false,
-                                        'area' => (object) ['id' => null, 'project_type' => null, 'area_name' => '', 'joining_date' => null, 'package_amount' => null, 'business_name' => null, 'business_type' => null, 'nature_of_business' => null],
+                                        'area' => (object) ['id' => null, 'project_type' => null, 'area_name' => '', 'region_code' => null, 'region' => null, 'province_code' => null, 'province' => null, 'joining_date' => null, 'package_amount' => null, 'business_name' => null, 'business_type' => null, 'nature_of_business' => null],
                                     ])
                                 </template>
                                 <div id="projectRowsEmpty-{{ $ad->id }}" class="ad-project-empty">
                                     <i class="ti ti-map-pin-off"></i>
-                                    <span>No awarded area rows yet.</span>
+                                    <span>{{ $editProvinceAwards ? 'No awarded provinces yet.' : 'No awarded area rows yet.' }}</span>
                                 </div>
                                 @if($deletedAwardedAreas->isNotEmpty())
                                     <div class="ad-deleted-area-log">
@@ -563,11 +568,27 @@
     #edit_area_distributor-{{ $ad->id }} form { display: flex; flex-direction: column; min-height: 0; overflow: hidden; }
     #edit_area_distributor-{{ $ad->id }} .modal-body { overflow-y: auto; overscroll-behavior: contain; }
     #edit_area_distributor-{{ $ad->id }} .modal-header, #edit_area_distributor-{{ $ad->id }} .modal-footer { flex-shrink: 0; }
+    #edit_area_distributor-{{ $ad->id }} .modal-header { display: flex; align-items: center; justify-content: space-between; }
     #edit_area_distributor-{{ $ad->id }} .ad-area-heading { display: flex; justify-content: space-between; align-items: center; gap: 12px; margin-bottom: 18px; }
     #edit_area_distributor-{{ $ad->id }} .ad-area-heading small { display: block; font-size: 12px; color: #607389; margin-top: 4px; }
     #edit_area_distributor-{{ $ad->id }} .ad-area-heading .ad-remove-project-row { width: auto; padding: 7px 10px; gap: 6px; font-size: 12px; }
     #edit_area_distributor-{{ $ad->id }} .ad-area-fields { display: grid; grid-template-columns: minmax(0, 2fr) minmax(0, 1fr) minmax(0, 1fr); gap: 18px 16px; }
     #edit_area_distributor-{{ $ad->id }} .ad-area-fields > div { min-width: 0; }
+    #edit_area_distributor-{{ $ad->id }} .ad-province-award-fields { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    #edit_area_distributor-{{ $ad->id }} .ad-province-selection { grid-column: 1 / -1; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; padding: 16px; background: #f5f9fd; border: 1px solid #dce7f1; border-radius: 8px; }
+    #edit_area_distributor-{{ $ad->id }} .ad-province-selection > div { min-width: 0; }
+    #edit_area_distributor-{{ $ad->id }} .ad-province-selection .select2-container { width: 100% !important; max-width: 100%; }
+    #edit_area_distributor-{{ $ad->id }} .ad-province-selection .select2-selection--single { min-height: 42px; height: auto !important; position: relative; border: 1px solid #bdcddd; border-radius: 6px; }
+    #edit_area_distributor-{{ $ad->id }} .ad-province-selection .select2-selection__rendered { height: auto !important; min-height: 40px; white-space: normal; overflow-wrap: anywhere; line-height: 1.5 !important; padding: 10px 54px 10px 12px; }
+    #edit_area_distributor-{{ $ad->id }} .ad-province-selection .select2-selection__arrow { top: 50% !important; right: 6px !important; transform: translateY(-50%); }
+    #edit_area_distributor-{{ $ad->id }} .ad-province-selection .select2-selection__clear { position: absolute; top: 50%; right: 30px; transform: translateY(-50%); line-height: 1; }
+    #edit_area_distributor-{{ $ad->id }} .ad-area-heading > div { min-width: 0; overflow-wrap: anywhere; }
+    #edit_area_distributor-{{ $ad->id }} .ad-area-heading .ad-remove-project-row { flex-shrink: 0; }
+    #edit_area_distributor-{{ $ad->id }} .ad-province-notice { display: flex; justify-content: space-between; align-items: center; gap: 12px; padding: 12px 16px; margin-bottom: 16px; background: #edf6fd; border: 1px solid #d8e8f5; border-radius: 8px; color: #30475e; font-size: 13px; }
+    #edit_area_distributor-{{ $ad->id }} .ad-province-notice p { margin: 4px 0 0; color: #607389; }
+    #edit_area_distributor-{{ $ad->id }} .ad-province-notice [hidden] { display: none !important; }
+    #edit_area_distributor-{{ $ad->id }} .ad-province-location-status { display: block; color: #9c2838; margin-top: 4px; }
+    #edit_area_distributor-{{ $ad->id }} .ad-award-previous-area { grid-column: 1 / -1; padding: 10px 12px; margin: 0; background: #fff8e9; border-radius: 6px; color: #785822; }
     #edit_area_distributor-{{ $ad->id }} .ad-area-nature { grid-column: 2 / -1; }
     #edit_area_distributor-{{ $ad->id }} .ad-area-offer { grid-column: 1 / -1; padding-top: 16px; border-top: 1px solid #e1e8f0; }
     #edit_area_distributor-{{ $ad->id }} .ad-area-fields .form-control, #edit_area_distributor-{{ $ad->id }} .ad-area-fields .form-select { min-height: 42px; max-width: 100%; }
@@ -583,6 +604,10 @@
     @media (max-width: 399.98px) {
         #edit_area_distributor-{{ $ad->id }} .ad-area-fields { grid-template-columns: minmax(0, 1fr); }
         #edit_area_distributor-{{ $ad->id }} .ad-area-fields > div { grid-column: 1; }
+    }
+    @media (max-width: 575.98px) {
+        #edit_area_distributor-{{ $ad->id }} .ad-province-selection { grid-template-columns: minmax(0, 1fr); padding: 12px; }
+        #edit_area_distributor-{{ $ad->id }} .ad-province-notice { flex-direction: column; align-items: flex-start; }
     }
     .location-map {
         height: 400px;
@@ -946,6 +971,12 @@
             font-size: 16px;
         }
     }
+    @media (max-width: 575.98px) {
+        #edit_area_distributor-{{ $ad->id }} .ad-area-heading .ad-remove-project-row { width: 36px; min-width: 36px; height: 36px; padding: 0; justify-content: center; }
+        #edit_area_distributor-{{ $ad->id }} .ad-area-heading .ad-remove-project-row span { display: none; }
+        #edit_area_distributor-{{ $ad->id }} .modal-footer { display: flex; flex-wrap: nowrap; gap: 8px; padding: 12px; }
+        #edit_area_distributor-{{ $ad->id }} .modal-footer button.btn { flex: 1; min-width: 0; margin: 0; padding: 10px 8px; font-size: 13px; justify-content: center; }
+    }
 </style>
 @php
     static $adEditAssetsLoaded = false;
@@ -1199,6 +1230,8 @@
             }
         });
 
+        @include('area_distributor.partials.edit-province-awards-script')
+
         function initializeDynamicSelects(scope) {
             if (window.jQuery && window.jQuery.fn && window.jQuery.fn.select2) {
                 window.jQuery(scope).find('select.select2').each(function () {
@@ -1237,6 +1270,15 @@
             container.appendChild(template);
             initializeDynamicSelects(template);
             syncProjectAreaVisibility();
+            if (provinceLocationUrl) {
+                template.scrollIntoView({ block: 'nearest' });
+                loadAwardRegions(template).then(ready => {
+                    if (!ready || !template.isConnected) return;
+                    const region = template.querySelector('.ad-row-region');
+                    if (window.jQuery && window.jQuery.fn.select2) window.jQuery(region).select2('open');
+                    else region.focus();
+                });
+            }
         }
 
         function isNCR(regionCode, regionName) {
@@ -1620,6 +1662,7 @@
                 row.remove();
             }
             syncProjectAreaVisibility();
+            refreshProvinceChoices();
         });
 
         if (fields.sameAsDeliveryAddress) {
@@ -1636,6 +1679,7 @@
         modal.addEventListener('shown.bs.modal', async function () {
             syncProjectAreaVisibility();
             initializeDynamicSelects(modal);
+            loadAwardRegions();
             await initializeLocationFields();
             initMap();
         });

@@ -1190,6 +1190,8 @@
         let awardedAreaRowId = 0;
         const areaRoles = ['Provincial Distributor', 'Area Distributor', 'Mega Dealer'];
 
+        @include('users.partials.new-user-province-awards-script')
+
         function canHaveAwardedAreas(role) {
             return areaRoles.includes(role);
         }
@@ -1209,14 +1211,15 @@
             projectRows.find('[data-area-field="joining_date"]').prop('required', false).val('');
             projectRows.html('');
             dynamicAreaWrapper.hide();
+            $('#newUserProvinceNotice').prop('hidden', true);
+            $('#newUserProvinceMode').prop('disabled', true).val('0');
         }
 
         function toggleProjectAreas($scope = projectRows) {
             const $rows = $scope.is('.project-row') ? $scope : $scope.find('.project-row');
 
             $rows.each(function () {
-                $(this).find('.project-area').show();
-                $(this).find('select.area_name').prop('required', true);
+                syncNewUserAwardMode($(this));
             });
         }
 
@@ -1233,14 +1236,13 @@
 
             // Wait until the cloned template row is connected to the modal DOM.
             requestAnimationFrame(function () {
-                $row.find('select.area_name.select2').each(function () {
+                $row.find('select.area_name.select2, select.new-user-award-location').each(function () {
                     const $areaSelect = $(this);
+                    if ($areaSelect.hasClass('new-user-award-location') !== isNewUserProvinceAward()) return;
                     const $modal = $areaSelect.closest('.modal');
                     const selectedValue = $areaSelect.val();
 
-                    if ($areaSelect.hasClass('select2-hidden-accessible')) {
-                        $areaSelect.select2('destroy');
-                    }
+                    if ($areaSelect.hasClass('select2-hidden-accessible')) return;
 
                     $areaSelect.select2({
                         width: '100%',
@@ -1259,7 +1261,7 @@
                         setTimeout(function () {
                             $('.select2-container--open .select2-dropdown').addClass('awarded-area-search-dropdown');
                             $('.select2-container--open .select2-search__field')
-                                .attr('placeholder', 'Search awarded areas...')
+                                .attr('placeholder', $areaSelect.data('placeholder') || 'Search awarded areas...')
                                 .trigger('focus');
                         }, 0);
                     });
@@ -1329,6 +1331,9 @@
                 ? 'Add the business details and supporting offer sheet for each area.'
                 : 'Select the awarded areas and joining dates for this user.');
             $('#awardedAreaCount').text($rows.length);
+            $('#awardedAreaTitle').text(isNewUserProvinceAward() ? 'Awarded Provinces' : 'Awarded Areas');
+            $('#awardedAreaAddLabel').text(isNewUserProvinceAward() ? 'Add province' : 'Add area');
+            if (isNewUserProvinceAward()) $('#awardedAreaHelp').text('Add business details and an offer sheet for each whole-province award.');
             $rows.each(function (index) {
                 const $row = $(this);
                 $row.find('.area-row-number').text(index + 1);
@@ -1343,6 +1348,7 @@
                 $row.find('[data-area-field="area_business_name"]').prop('required', isDistributor);
                 syncAreaBusinessName($row);
                 syncAreaNatureOfBusiness($row);
+                syncNewUserAwardMode($row);
             });
         }
 
@@ -1397,6 +1403,7 @@
             $row.remove();
             refreshAreaDetails();
             updateAwardedAreaOptions(roleFilter.val());
+            refreshNewUserProvinceChoices();
         });
 
         function refreshProjectVisibility() {

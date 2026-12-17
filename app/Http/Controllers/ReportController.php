@@ -2699,7 +2699,7 @@ class ReportController extends Controller
                 ->selectRaw("{$coverageKey} as area_key, COUNT(*) as coverage_count")
                 ->groupBy('area_key');
             if ($hasDeletedAreas) $coverageSummary->whereNull('coverage_area.deleted_at');
-            foreach (['barangay' => 'barangay', 'city' => 'city_municipality', 'province' => 'province', 'region' => 'region'] as $alias => $column) {
+            foreach (['city' => 'city_municipality', 'province' => 'province', 'region' => 'region'] as $alias => $column) {
                 $value = "NULLIF(TRIM(coverage.{$column}), '')";
                 $aggregate = DB::connection()->getDriverName() === 'mysql'
                     ? "GROUP_CONCAT(DISTINCT {$value} ORDER BY {$value} SEPARATOR ' • ')"
@@ -2718,7 +2718,12 @@ class ReportController extends Controller
         $hasProfileLocation = 'COALESCE(' . implode(', ', $profileLocations) . ') IS NOT NULL';
         $locations = [];
         foreach ($locationColumns as $alias => $columns) {
-            // Use one geographic source for the whole location, never a mixture of two addresses.
+            // Barangay is the AD's saved address, regardless of the awarded area's coverage.
+            if ($alias === 'barangay') {
+                $locations[$alias] = "COALESCE({$profileLocations[$alias]}, '')";
+                continue;
+            }
+            // City, province and region retain a single geographic source.
             $locations[$alias] = 'CASE '
                 . ($coverageSummary ? "WHEN area_coverage.coverage_count > 0 THEN COALESCE(area_coverage.{$alias}, '') " : '')
                 . "WHEN {$hasAreaLocation} THEN COALESCE({$areaLocations[$alias]}, '') "

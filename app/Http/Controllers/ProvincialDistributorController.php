@@ -203,6 +203,20 @@ class ProvincialDistributorController extends Controller
         }
     }
 
+    public function awardLocations(Request $request)
+    {
+        $request->validate(['region' => 'nullable|string|max:20']);
+        try {
+            $locations = app(\App\Services\ProvincialAwardLocations::class);
+            return response()->json(['locations' => $request->filled('region')
+                ? $locations->provinces($request->region) : $locations->regions()]);
+        } catch (\Illuminate\Validation\ValidationException $exception) {
+            throw $exception;
+        } catch (\Throwable $exception) {
+            return response()->json(['message' => 'Locations could not be loaded. Please try again.'], 503);
+        }
+    }
+
     public function destroy($id)
     {
         $profile = ProvincialDistributor::with('areas')->findOrFail($id);
