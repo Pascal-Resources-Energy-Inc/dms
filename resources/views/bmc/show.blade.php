@@ -105,6 +105,15 @@
 @section('content')
 @php
     $borrowerName = trim(($borrowing['borrower_first_name'] ?? '') . ' ' . ($borrowing['borrower_last_name'] ?? ''));
+    $paymentHistory = $borrowing['payment_history'] ?? [];
+    if (!$paymentHistory && (!empty($borrowing['payment_method']) || !empty($borrowing['proof_of_transfer']))) {
+        $paymentHistory[] = [
+            'id' => null,
+            'submitted_at' => null,
+            'payment_method' => $borrowing['payment_method'] ?? '-',
+            'has_proof' => !empty($borrowing['proof_of_transfer']),
+        ];
+    }
     $requestedItems = collect($borrowing['borrowed_items'] ?? []);
     $hasUnknownDeposit = $requestedItems->contains(function ($item) use ($depositRates) {
         return !array_key_exists($item['item_name'] ?? '', $depositRates);
@@ -139,9 +148,8 @@
 
         @if(!empty($borrowing['release_items']) && !empty($borrowing['release_token']) && in_array($borrowing['status'] ?? '', ['Approved', 'Partially Released'], true))
             <section class="bmc-section" id="release-payment">
-                <div class="bmc-section-head"><h4><i class="ti ti-package"></i> Deposit Value</h4></div>
+                <div class="bmc-section-head"><h4><i class="ti ti-package"></i> Borrowed Collateral(s)</h4></div>
                 <div class="bmc-section-body">
-                    <p class="text-muted">Review the items prepared for this release before submitting your payment deposit.</p>
                     @php
                         $preparedItems = collect($borrowing['release_items']);
                         $ratesKnown = !$preparedItems->contains(function ($preparedItem) use ($depositRates) {
@@ -154,7 +162,7 @@
                     @endphp
                     <div class="table-responsive bmc-prepared-items">
                         <table class="table table-sm">
-                            <thead class="table-light"><tr><th>Item</th><th>Quantity</th><th>Deposit per item</th><th>Item deposit</th></tr></thead>
+                            <thead class="table-light"><tr><th>Item</th><th>Quantity</th><th>Deposit Value</th><th>Total</th></tr></thead>
                             <tbody>
                                 @foreach($preparedItems as $preparedItem)
                                     @php $rate = $showBreakdown ? $depositRates[$preparedItem['item_name']] : null; @endphp
@@ -168,18 +176,10 @@
                             </tbody>
                         </table>
                     </div>
-                    <p><strong>Deposit for this release:</strong> {{ isset($borrowing['release_deposit']) ? '₱' . number_format((float) $borrowing['release_deposit'], 2) : 'Unavailable' }}</p>
+                    <p><strong>Total Amount:</strong> {{ isset($borrowing['release_deposit']) ? '₱' . number_format((float) $borrowing['release_deposit'], 2) : 'Unavailable' }}</p>
                     @if(!$showBreakdown)<p class="text-muted small">The item deposit breakdown is unavailable. Please confirm the amount with the Marketing Department.</p>@endif
                     <p class="text-muted small"><strong>Payment instructions:</strong> Please contact the Marketing Department for the deposit payment details before making your transfer.</p>
-                    @if(!empty($borrowing['payment_method']) || !empty($borrowing['proof_of_transfer']))
-                        <div class="alert alert-info">
-                            <div>Payment method: {{ ($borrowing['payment_method'] ?? null) ?: '-' }}</div>
-                            @if(!empty($borrowing['proof_of_transfer']))
-                                <a class="bmc-proof-link" href="{{ route('bmc.payment-proof', $borrowing['id']) }}" target="_blank" rel="noopener noreferrer">View proof of transfer</a>
-                            @endif
-                        </div>
-                    @endif
-                    <form method="POST" action="{{ route('bmc.payment', $borrowing['id']) }}" enctype="multipart/form-data">
+                    <form method="POST" action="{{ route('bmc.payment', $borrowing['id']) }}" enctype="multipart/form-data" onsubmit="this.querySelector('button[type=submit]').disabled = true;">
                         @csrf
                         <input type="hidden" name="release_token" value="{{ $borrowing['release_token'] }}">
                         <div class="mb-3">
@@ -187,22 +187,55 @@
                             <select id="bmcPaymentMethod" class="form-control" name="payment_method" required>
                                 <option value="">Select a payment method</option>
                                 @foreach(['COD', 'GCash', 'Bank Transfer'] as $paymentMethod)
-                                    <option value="{{ $paymentMethod }}" {{ old('payment_method', $borrowing['payment_method'] ?? '') === $paymentMethod ? 'selected' : '' }}>{{ $paymentMethod }}</option>
+                                    <option value="{{ $paymentMethod }}" {{ old('payment_method') === $paymentMethod ? 'selected' : '' }}>{{ $paymentMethod }}</option>
                                 @endforeach
                             </select>
                             @if($errors->has('payment_method'))<div class="text-danger small">{{ $errors->first('payment_method') }}</div>@endif
                         </div>
                         <div class="mb-3">
                             <label for="bmcPaymentProof" class="form-label fw-bold">Proof of transfer <span id="bmcPaymentProofRequired" class="text-danger">*</span></label>
-                            <input id="bmcPaymentProof" class="form-control" type="file" name="proof_of_transfer" accept=".jpg,.jpeg,.png,.pdf,image/jpeg,image/png,application/pdf" {{ old('payment_method', $borrowing['payment_method'] ?? '') === 'COD' ? '' : 'required' }}>
+                            <input id="bmcPaymentProof" class="form-control" type="file" name="proof_of_transfer" accept=".jpg,.jpeg,.png,.pdf,image/jpeg,image/png,application/pdf" {{ old('payment_method') === 'COD' ? '' : 'required' }}>
                             <small class="text-muted">JPG, PNG, or PDF; maximum 5 MB.</small>
                             @if($errors->has('proof_of_transfer'))<div class="text-danger small">{{ $errors->first('proof_of_transfer') }}</div>@endif
                         </div>
-                        @if(!empty($borrowing['proof_of_transfer']))<p class="text-muted small">Submitting new details replaces the current proof for this prepared release.</p>@endif
                         <div class="text-end">
-                            <button type="submit" class="btn btn-primary btn-sm">{{ !empty($borrowing['proof_of_transfer']) ? 'Update payment details' : 'Submit deposit' }}</button>
+                            <button type="submit" class="btn btn-primary btn-sm" style="padding: 10px; font-size: 14px;">Submit deposit</button>
                         </div>
                     </form>
+                </div>
+            </section>
+        @endif
+
+        @if($paymentHistory)
+            <section class="bmc-section">
+                <div class="bmc-section-head"><h4>Deposit history</h4></div>
+                <div class="bmc-section-body">
+                    <div class="table-responsive">
+                        <table class="table table-sm align-middle mb-0">
+                            <thead class="">
+                                <tr>
+                                    <th scope="col">Date</th>
+                                    <th scope="col">Payment method</th>
+                                    <th scope="col" class="text-end">Proof of transfer</th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                @foreach($paymentHistory as $entry)
+                                    <tr>
+                                        <td class="text-nowrap">{{ !empty($entry['submitted_at']) ? \Carbon\Carbon::parse($entry['submitted_at'])->format('M j, Y · g:i A') : 'Date unavailable' }}</td>
+                                        <td>{{ $entry['payment_method'] }}</td>
+                                        <td class="text-end text-nowrap">
+                                            @if($entry['has_proof'])
+                                                <a class="bmc-proof-link" href="{{ route('bmc.payment-proof', ['id' => $borrowing['id'], 'entry' => $entry['id']]) }}" target="_blank" rel="noopener noreferrer">View proof of transfer</a>
+                                            @else
+                                                <span class="text-muted">No receipt</span>
+                                            @endif
+                                        </td>
+                                    </tr>
+                                @endforeach
+                            </tbody>
+                        </table>
+                    </div>
                 </div>
             </section>
         @endif

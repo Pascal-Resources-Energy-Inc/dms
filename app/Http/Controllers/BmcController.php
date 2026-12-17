@@ -146,10 +146,15 @@ class BmcController extends Controller {
         }
     }
 
-    private function proxyPaymentProof($path, $description = 'payment proof') {
+    private function proxyPaymentProof($path, $description = 'payment proof', $entry = null) {
         $user = $this->borrower();
+        $query = ['email' => $user->email];
+        if ($entry !== null) {
+            abort_unless(is_string($entry) && $entry !== '', 404);
+            $query['entry'] = $entry;
+        }
         try {
-            $response = $this->apiResponse('GET', $path, ['query' => ['email' => $user->email]]);
+            $response = $this->apiResponse('GET', $path, ['query' => $query]);
             $type = strtolower(trim(explode(';', $response->getHeaderLine('Content-Type'))[0]));
             if (!in_array($type, ['image/jpeg', 'image/png', 'application/pdf'], true)) {
                 throw new \RuntimeException('Unexpected proof content type.');
@@ -170,7 +175,7 @@ class BmcController extends Controller {
     }
 
     public function paymentProof($id) {
-        return $this->proxyPaymentProof('/' . urlencode($id) . '/payment-proof');
+        return $this->proxyPaymentProof('/' . urlencode($id) . '/payment-proof', 'payment proof', request()->query('entry'));
     }
 
     public function refundProof($id) {
@@ -397,7 +402,7 @@ class BmcController extends Controller {
         $data = $request->validate([
             'borrower_first_name' => 'required|string|max:255',
             'borrower_last_name' => 'required|string|max:255',
-            'business_name' => 'nullable|string|max:255',
+            'business_name' => 'required|string|max:255',
             'phone_number' => 'required|string|regex:/^09[0-9]{9}$/',
             'date_needed' => 'required|date_format:Y-m-d|after_or_equal:today',
             'event_name' => 'required|string|max:255',

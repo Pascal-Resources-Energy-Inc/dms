@@ -257,14 +257,14 @@
                     <input class="bmc-field" id="email" value="{{ $user->email }}" readonly>
                 </div>
                 <div>
-                    <label class="bmc-label" for="business">Business name</label>
+                    <label class="bmc-label" for="business">Business name <span class="bmc-required">*</span></label>
                     <input class="bmc-field" id="business" name="business_name" maxlength="255"
                         value="{{ old('business_name', $borrowing['business_name'] ?? '') }}">
                 </div>
                 <div>
                     <label class="bmc-label" for="phone">Mobile number <span class="bmc-required">*</span></label>
                     <input class="bmc-field" id="phone" name="phone_number" type="tel" inputmode="numeric"
-                        pattern="09[0-9]{9}" maxlength="11" placeholder="09xxxxxxxxx"
+                        pattern="09[0-9]{9}" maxlength="11" placeholder="09*********"
                         value="{{ old('phone_number', $borrowing['phone_number'] ?? '') }}" required>
                 </div>
             </div>
@@ -279,7 +279,7 @@
                 <div class="bmc-full">
                     <label class="bmc-label" for="event">Event name <span class="bmc-required">*</span></label>
                     <input class="bmc-field" id="event" name="event_name" maxlength="255"
-                        value="{{ old('event_name', $borrowing['event_name'] ?? '') }}" required>
+                        value="{{ old('event_name', $borrowing['event_name'] ?? '') }}" placeholder="Enter event name" required>
                 </div>
                 <div>
                     <label class="bmc-label" for="date">Date needed <span class="bmc-required">*</span></label>
@@ -289,12 +289,12 @@
                 <div>
                     <label class="bmc-label" for="days">Number of days needed <span class="bmc-required">*</span></label>
                     <input class="bmc-field" id="days" name="number_of_days_item_needed" type="number"
-                        min="1" max="40" value="{{ old('number_of_days_item_needed', $borrowing['number_of_days_item_needed'] ?? '') }}" required>
+                        min="1" max="40" value="{{ old('number_of_days_item_needed', $borrowing['number_of_days_item_needed'] ?? '') }}" placeholder="e.g 3, 5" required>
                     <small class="bmc-muted">Maximum of 40 days.</small>
                 </div>
                 <div class="bmc-full">
                     <label class="bmc-label" for="details">Request details <span class="bmc-required">*</span></label>
-                    <textarea class="bmc-field" id="details" name="request_details" required>{{ old('request_details', $borrowing['request_details'] ?? '') }}</textarea>
+                    <textarea class="bmc-field" id="details" name="request_details" placeholder="Description of the request..." style="resize: none;" required>{{ old('request_details', $borrowing['request_details'] ?? '') }}</textarea>
                 </div>
             </div>
         </section>
@@ -330,7 +330,7 @@
                     </div>
                 @endforeach
                 <div class="bmc-total">
-                    <span>Deposit</span>
+                    <span>Deposit Amount:</span>
                     <span id="bmcTotal">₱0.00</span>
                 </div>
                 <p class="bmc-deposit-note"><strong>Note:</strong> A security deposit is required for the items to be borrowed.</p>
