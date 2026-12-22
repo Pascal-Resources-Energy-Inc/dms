@@ -300,6 +300,94 @@ class AdpoCollateralPricingTest extends TestCase
         $this->assertContains('PHP 175.50 each', $edit);
     }
 
+    private function renderPartsForm(array $values = [])
+    {
+        if (!$this->viewRoot) {
+            $this->viewRoot = storage_path('framework/testing/adpo-parts-' . uniqid());
+            File::makeDirectory($this->viewRoot . '/layouts', 0755, true);
+            File::put($this->viewRoot . '/layouts/header.blade.php', "@yield('content') @yield('javascript')");
+            app('view')->getFinder()->prependLocation($this->viewRoot);
+            app('events')->forget('composing: layouts.header');
+            app('view')->share('errors', new \Illuminate\Support\ViewErrorBag);
+        }
+        return $this->controller->create()->with($values)->render();
+    }
+
+    public function test_parts_have_their_own_accordion_without_duplicate_product_inputs()
+    {
+        $regular = $this->product(['item' => 'Standard product', 'for_ad' => 0]);
+        $bundle = $this->product(['item' => 'Bundle product', 'item_type' => 'bundle', 'for_ad' => 0]);
+        $collateral = $this->product();
+        $part = $this->product(['item' => 'Replacement valve', 'item_type' => 'parts', 'for_ad' => 0, 'dprice' => 25.50]);
+        $taggedPart = $this->product(['item' => 'Replacement hose', 'item_type' => 'parts', 'for_ad' => 1]);
+        $legacyPart = $this->product(['item' => 'Replacement seal', 'item_type' => ' Parts ', 'for_ad' => 0]);
+        $inactive = $this->product(['item' => 'Inactive part', 'item_type' => 'parts', 'status' => 'Deactivate']);
+        $dom = new \DOMDocument; @$dom->loadHTML($this->renderPartsForm());
+        $xpath = new \DOMXPath($dom);
+        $this->assertSame(1, $xpath->query('//button[@aria-controls="partsProductCollapse" and @aria-expanded="false"]')->length);
+        foreach ([$part, $taggedPart, $legacyPart] as $product) {
+            $this->assertSame(1, $xpath->query('//div[@id="partsProductCollapse"]//div[@data-product-id="'.$product->id.'"]')->length);
+            $this->assertSame(1, $xpath->query('//input[@name="products['.$product->id.'][qty]"]')->length);
+            $this->assertSame(1, $xpath->query('//input[@name="products['.$product->id.'][selected]"]')->length);
+        }
+        foreach ([$regular, $bundle] as $product) {
+            $this->assertSame(1, $xpath->query('//div[@id="productGrid"]/div[@data-product-list]/div[@data-product-id="'.$product->id.'"]')->length);
+        }
+        $this->assertSame(1, $xpath->query('//div[@id="adProductCollapse"]//div[@data-product-id="'.$collateral->id.'"]')->length);
+        $this->assertSame(0, $xpath->query('//div[@data-product-id="'.$inactive->id.'"]')->length);
+        $this->assertSame('25.5', $xpath->query('//div[@data-product-id="'.$part->id.'"]')->item(0)->getAttribute('data-price'));
+    }
+
+    public function test_parts_accordion_opens_for_prefilled_and_restored_selections()
+    {
+        $part = $this->product(['item' => 'Replacement valve', 'item_type' => 'parts', 'for_ad' => 0]);
+        $this->product();
+        request()->setLaravelSession(app('session.store'));
+        foreach ([false, true] as $restoreOldInput) {
+            session()->put('_old_input', $restoreOldInput ? ['products' => [$part->id => ['qty' => 3, 'selected' => 1]]] : []);
+            $dom = new \DOMDocument;
+            @$dom->loadHTML($this->renderPartsForm(['prefillProductId' => $restoreOldInput ? null : $part->id]));
+            $xpath = new \DOMXPath($dom);
+            $this->assertSame(1, $xpath->query('//div[@id="partsProductCollapse" and contains(@class,"show")]')->length);
+            $this->assertSame(1, $xpath->query('//button[@aria-controls="partsProductCollapse" and @aria-expanded="true"]')->length);
+            $this->assertSame(0, $xpath->query('//div[@id="adProductCollapse" and contains(@class,"show")]')->length);
+            $this->assertSame(1, $xpath->query('//input[@name="products['.$part->id.'][selected]" and @checked]')->length);
+            $this->assertSame($restoreOldInput ? '3' : '1', $xpath->query('//input[@name="products['.$part->id.'][qty]"]')->item(0)->getAttribute('value'));
+        }
+    }
+
+    public function test_parts_only_and_empty_catalogs_show_the_correct_groups_and_empty_state()
+    {
+        $part = $this->product(['item' => 'Replacement valve', 'item_type' => 'parts', 'for_ad' => 0]);
+        $html = $this->renderPartsForm();
+        $this->assertContains('id="partsProductCollapse"', $html);
+        $this->assertNotContains('id="adProductCollapse"', $html);
+        $this->assertNotContains('No active products available for purchase order.', $html);
+        $part->delete();
+        $html = $this->renderPartsForm();
+        $this->assertNotContains('id="partsProductCollapse"', $html);
+        $this->assertContains('No active products available for purchase order.', $html);
+    }
+
+    /** @dataProvider distributorRoles */
+    public function test_parts_submission_keeps_existing_prices_and_order_totals($role)
+    {
+        if ($role === User::ROLE_PROVINCIAL_DISTRIBUTOR) $this->submitterProfile($role, false, 'Region V (Bicol Region)');
+        $part = $this->product(['item' => 'Replacement valve', 'item_type' => 'parts', 'for_ad' => 0,
+            'dprice' => 300.25, 'pdprice' => 225.75]);
+        $taggedPart = $this->product(['item' => 'Replacement hose', 'item_type' => 'parts', 'for_ad' => 1]);
+        $order = $this->store([$part->id => ['selected' => 1, 'qty' => 2], $taggedPart->id => ['selected' => 1, 'qty' => 3]],
+            $role === User::ROLE_PROVINCIAL_DISTRIBUTOR ? ['authorized_territory' => 'Saved North'] : []);
+        $lines = $order->items->keyBy('product_id');
+        $price = $role === User::ROLE_PROVINCIAL_DISTRIBUTOR ? 225.75 : 300.25;
+        $this->assertCount(2, $lines);
+        $this->assertEquals($price, $lines[$part->id]->unit_price);
+        $this->assertEquals(175.50, $lines[$taggedPart->id]->unit_price);
+        $this->assertEquals($price * 2 + 175.50 * 3, $order->subtotal);
+        $this->assertEquals($order->subtotal, $order->total_amount);
+        $this->assertEquals(5, $order->total_qty);
+    }
+
     private function setBuyerRegion($role, $region)
     {
         DB::table('users')->where('id', 1)->update(['role' => $role]);

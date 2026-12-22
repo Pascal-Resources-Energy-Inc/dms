@@ -95,6 +95,7 @@ class MfiController extends Controller
         ]);
 
         $data['show_customer_full_name'] = (bool) ((int) $data['show_customer_full_name']);
+        app(\App\Services\OrganizationDirectory::class)->assertUniqueName($data['name'], 'mfis', optional($mfi)->id);
 
         return $data;
     }

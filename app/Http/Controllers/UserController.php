@@ -7,7 +7,6 @@ use App\Client;
 use App\Stove;
 use App\Area;
 use App\Center;
-use App\Mfi;
 use App\TransactionDetail;
 use App\AreaDistributor;
 use App\AreaAd;
@@ -44,6 +43,7 @@ class UserController extends Controller
             ->get();
         $centers = Center::orderBy('name')->where('deleted_at', '=', null)->get();
         $mfiTypes = $this->availableMfiTypes();
+        $cooperativeTypes = $this->availableMfiTypes(User::ROLE_COOPERATIVE);
         $users = User::with([
                 'dealer:id,user_id,address,status',
                 'client:id,user_id,address,status',
@@ -55,7 +55,7 @@ class UserController extends Controller
 
         $personnelDistributors = $this->personnelDistributorOptions();
 
-        return view('users.index', compact('stoves', 'users', 'areas', 'allAreas', 'centers', 'mfiTypes', 'personnelDistributors'));
+        return view('users.index', compact('stoves', 'users', 'areas', 'allAreas', 'centers', 'mfiTypes', 'cooperativeTypes', 'personnelDistributors'));
     }
 
     private function personnelDistributorQuery($role)
@@ -92,7 +92,7 @@ class UserController extends Controller
             'You do not have permission to create users. Ask an administrator to enable Users > Add access.');
 
        $isAdmin = $request->role === 'Admin';
-       $isSedp = $request->role === 'MFI';
+       $isSedp = in_array($request->role, ['MFI', User::ROLE_COOPERATIVE], true);
        $isAdminLike = $isAdmin || $isSedp;
        $request->validate(['is_distributor_personnel' => 'nullable|boolean']);
        $isPersonnel = filter_var($request->input('is_distributor_personnel', false), FILTER_VALIDATE_BOOLEAN)
@@ -149,16 +149,16 @@ class UserController extends Controller
        }
 
        if ($isSedp && is_string($request->input('mfi_type'))) {
-            $request->merge(['mfi_type' => strtoupper(trim((string) $request->input('mfi_type')))]);
+            $request->merge(['mfi_type' => app(\App\Services\OrganizationDirectory::class)->normalize($request->input('mfi_type'))]);
        }
 
        $rules = [
             'warehouse' => 'nullable|in:lubao,guinobatan',
-            'mfi_type' => ['required_if:role,MFI', 'nullable', 'string', Rule::in($this->availableMfiTypes()->all())],
-            'sedp_center' => 'required_if:role,MFI|array',
+            'mfi_type' => ['required_if:role,MFI,Cooperative', 'nullable', 'string', Rule::in($this->availableMfiTypes($request->role)->all())],
+            'sedp_center' => 'required_if:role,MFI,Cooperative|array',
             'sedp_center.*' => 'string|max:255',
             'delivery_address' => 'nullable|string|max:1000',
-            'designation' => 'required_if:role,Admin|required_if:role,MFI|nullable|string|max:255',
+            'designation' => 'required_if:role,Admin|required_if:role,MFI,Cooperative|nullable|string|max:255',
             'employee_number' => 'required_if:role,Admin|nullable|string|max:255',
             'department' => 'required_if:role,Admin|nullable|string|max:255',
             'approval_types' => 'nullable|array|max:1',
@@ -191,27 +191,16 @@ class UserController extends Controller
        $request->validate($rules, [
             'nature_of_business.required' => 'Please select the nature of business.',
             'nature_of_business.in' => 'Please choose a nature of business from the available options.',
-            'mfi_type.required_if' => 'Please select an MFI type.',
-            'mfi_type.in' => 'The selected MFI is no longer available. Please select an existing MFI.',
-            'sedp_center.required_if' => 'Please select at least one center for this MFI.',
+            'mfi_type.required_if' => 'Please select an MFI or cooperative.',
+            'mfi_type.in' => 'The selected organization is no longer available. Please select an existing MFI or cooperative.',
+            'sedp_center.required_if' => 'Please select at least one center for this organization.',
             'designation.required_if' => 'Please select a designation.',
             'email_address.unique' => 'This email address is already assigned to another user.',
        ]);
 
        if ($isSedp) {
-            $selectedCenters = collect($request->input('sedp_center', []))
-                ->map(function ($name) { return trim($name); })->unique()->values();
-            $validCenters = Center::query()
-                ->whereRaw('UPPER(TRIM(mfi)) = ?', [$request->mfi_type])
-                ->whereIn(DB::raw('TRIM(name)'), $selectedCenters)
-                ->pluck('name')->map(function ($name) { return trim($name); });
-
-            if ($selectedCenters->diff($validCenters)->isNotEmpty()) {
-                throw ValidationException::withMessages([
-                    'sedp_center' => 'Please select centers assigned to the selected MFI type.',
-                ]);
-            }
-            $request->merge(['sedp_center' => $selectedCenters->all()]);
+            app(\App\Services\OrganizationDirectory::class)->validateUserCenters($request, $request->role);
+            $request->merge(['sedp_center' => collect($request->sedp_center)->map(function ($name) { return trim($name); })->unique()->values()->all()]);
        }
 
        if (!$isAdminLike && trim((string) $request->contact_number) === '' && trim((string) $request->facebook) === '') {
@@ -628,14 +617,9 @@ class UserController extends Controller
         ]);
     }
 
-    private function availableMfiTypes()
+    private function availableMfiTypes($role = null)
     {
-        // Older installations may not have the MFI management table yet.
-        $names = Schema::hasTable('mfis') ? Mfi::orderBy('name')->pluck('name') : collect(['SEDP', 'ASHI']);
-
-        return $names->map(function ($name) {
-            return strtoupper(trim((string) $name));
-        })->filter()->unique()->values();
+        return app(\App\Services\OrganizationDirectory::class)->names($role);
     }
 
     protected function normalizeMobileNumber($mobileNumber)
@@ -948,6 +932,11 @@ class UserController extends Controller
                 'name' => $user->name ?? '',
                 'email' => $user->email ?? '',
                 'role' => $user->role ?? '',
+                'mfi_type' => $user->mfi_type,
+                'sedp_center' => array_values(array_filter(array_map('trim', explode(',', (string) $user->territory)))),
+                'mfi_types' => $user->hasOrganizationAccess() ? $this->availableMfiTypes() : [],
+                'cooperative_types' => $user->hasOrganizationAccess() ? $this->availableMfiTypes(User::ROLE_COOPERATIVE) : [],
+                'mfi_centers' => $user->hasOrganizationAccess() ? app(\App\Services\OrganizationDirectory::class)->centers() : [],
                 'is_distributor_personnel' => (bool) $user->is_distributor_personnel,
                 'assigned_distributor_user_id' => $user->assigned_distributor_user_id,
                 'has_distributor_profile' => $user->hasAreaDistributorAccess()
@@ -1009,6 +998,15 @@ class UserController extends Controller
         try {
             DB::transaction(function () use ($request) {
                 $user = User::where('id', $request->id)->lockForUpdate()->firstOrFail();
+                $organizationRole = $request->input('role', $user->role);
+                if ($user->hasOrganizationAccess() && $request->has('role') &&
+                    !in_array($organizationRole, ['MFI', User::ROLE_COOPERATIVE], true)) {
+                    throw ValidationException::withMessages(['role' => 'Role changes here are available only between MFI and Cooperative accounts.']);
+                }
+                if ($user->hasOrganizationAccess() && ($request->has('mfi_type') || $request->has('sedp_center') || $organizationRole !== $user->role)) {
+                    list($user->mfi_type, $user->territory) = app(\App\Services\OrganizationDirectory::class)->validateUserCenters($request, $organizationRole);
+                    $user->role = $organizationRole;
+                }
                 $isPersonnel = $request->has('is_distributor_personnel')
                     ? filter_var($request->input('is_distributor_personnel'), FILTER_VALIDATE_BOOLEAN)
                     : (bool) $user->is_distributor_personnel;
@@ -1117,7 +1115,7 @@ class UserController extends Controller
         if (!$user->supportsAccessControl()) {
             return response()->json([
                 'success' => false,
-                'message' => 'Access can only be assigned to Admin, MFI, or distributor personnel accounts.'
+                'message' => 'Access can only be assigned to Admin, MFI, Cooperative, or distributor personnel accounts.'
             ], 422);
         }
 
@@ -1273,7 +1271,7 @@ class UserController extends Controller
                 $role = strtoupper($user->role ?? 'N/A');
                 $roleClass = 'is-muted';
 
-                if (in_array($user->role, ['Admin', 'MFI'], true)) {
+                if ($user->role === 'Admin' || $user->hasOrganizationAccess()) {
                     $roleClass = 'is-admin';
                 } elseif ($user->role === 'Client') {
                     $roleClass = 'is-client';

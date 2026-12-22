@@ -22,7 +22,7 @@ class DistributorOfferSheetController extends Controller
     private function download(Request $request, $profile, $areaId)
     {
         $user = $request->user();
-        abort_unless(in_array($user->role, ['Admin', 'MFI'], true) || (int) $profile->user_id === (int) $user->id, 403);
+        abort_unless($user->role === 'Admin' || $user->hasOrganizationAccess() || (int) $profile->user_id === (int) $user->id, 403);
         $area = $profile->areas()->findOrFail($areaId);
         $path = $area->offer_sheet_path;
         abort_unless($path && strpos($path, 'distributor-offer-sheets/') === 0 && strpos($path, '..') === false, 404);

@@ -17,6 +17,7 @@ class User extends Authenticatable implements Auditable
 
     public const ROLE_PROVINCIAL_DISTRIBUTOR = 'Provincial Distributor';
     public const ROLE_AREA_DISTRIBUTOR = 'Area Distributor';
+    public const ROLE_COOPERATIVE = 'Cooperative';
 
     protected $fillable = [
         'name', 'email', 'password', 'role', 'serial', 'read_notifications',
@@ -42,7 +43,7 @@ class User extends Authenticatable implements Auditable
     public function canManageUsers($action = 'add'): bool
     {
         if ($this->isSuperAdmin()) return true;
-        if (!in_array($this->role, ['Admin', 'MFI'], true)) return false;
+        if ($this->role !== 'Admin' && !$this->hasOrganizationAccess()) return false;
 
         $permissions = json_decode($this->access_permissions ?? '{}', true);
         if (is_array($permissions) && !empty($permissions)) {
@@ -155,7 +156,12 @@ class User extends Authenticatable implements Auditable
 
     public function supportsAccessControl(): bool
     {
-        return in_array($this->role, ['Admin', 'MFI'], true) || $this->isDistributorPersonnel();
+        return $this->role === 'Admin' || $this->hasOrganizationAccess() || $this->isDistributorPersonnel();
+    }
+
+    public function hasOrganizationAccess(): bool
+    {
+        return in_array(strtolower(trim((string) $this->role)), ['mfi', 'cooperative'], true);
     }
 
     public function raffleEntries()
@@ -164,8 +170,8 @@ class User extends Authenticatable implements Auditable
     }
 
     /**
-     * Customer names remain visible for every role except MFI accounts whose
-     * assigned MFI explicitly disables full-name visibility.
+     * Customer names remain visible for every role except organization accounts whose
+     * assigned MFI or cooperative explicitly disables full-name visibility.
      */
     public function canViewCustomerFullNames(): bool
     {
@@ -173,7 +179,7 @@ class User extends Authenticatable implements Auditable
             return $this->customerFullNameVisibility;
         }
 
-        if (strcasecmp(trim((string) $this->role), 'MFI') !== 0) {
+        if (!$this->hasOrganizationAccess()) {
             return $this->customerFullNameVisibility = true;
         }
 
@@ -182,13 +188,7 @@ class User extends Authenticatable implements Auditable
             return $this->customerFullNameVisibility = false;
         }
 
-        $mfi = Mfi::query()
-            ->whereRaw('UPPER(TRIM(name)) = ?', [$mfiName])
-            ->first();
-
-        return $this->customerFullNameVisibility = $mfi
-            ? (bool) $mfi->show_customer_full_name
-            : false;
+        return $this->customerFullNameVisibility = app(\App\Services\OrganizationDirectory::class)->showsCustomerNames($mfiName, $this->role);
     }
 
     public function customerNameForDisplay($fullName): string

@@ -392,7 +392,7 @@ class SurveyReportController extends Controller
             return;
         }
 
-        if ($user->role !== 'MFI') {
+        if (!$user->hasOrganizationAccess()) {
             abort(403);
         }
 

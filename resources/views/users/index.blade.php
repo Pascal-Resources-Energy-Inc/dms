@@ -462,6 +462,7 @@
                         <option value="">All Roles</option>
                         <option value="Admin">Admin</option>
                         <option value="MFI">MFI</option>
+                        <option value="Cooperative">Cooperative</option>
                         <option value="Dealer">Dealer</option>
                         <option value="Client">Client</option>
                         <option value="Provincial Distributor">Provincial Distributor</option>
@@ -842,6 +843,27 @@
         let editUserData = null;
         let editUserRequestId = 0;
         let savingEditUser = false;
+        const editOrganization = $('#edit_mfi_type'), editOrganizationCenters = $('#edit_sedp_center'), editOrganizationRole = $('#edit_organization_role');
+        function refreshEditOrganizations(selected = '') {
+            const isCooperative = editOrganizationRole.val() === 'Cooperative';
+            const names = (editUserData && (isCooperative ? editUserData.cooperative_types : editUserData.mfi_types)) || [];
+            editOrganization.empty().append(new Option(isCooperative ? 'Select cooperative' : 'Select MFI or cooperative', ''));
+            names.forEach(name => editOrganization.append(new Option(name, name)));
+            editOrganization.val(selected).trigger('change.select2');
+            $('#editOrganizationLabel').text(isCooperative ? 'Cooperative' : 'MFI / Cooperative');
+        }
+        editOrganizationRole.on('change', function () { refreshEditOrganizations(); refreshEditOrganizationCenters(); });
+        function refreshEditOrganizationCenters(selected = []) {
+            const organization = editOrganization.val();
+            editOrganizationCenters.empty();
+            ((editUserData && editUserData.mfi_centers) || []).filter(center => String(center.mfi || '').trim().toUpperCase() === organization)
+                .forEach(center => {
+                    const name = String(center.name).trim();
+                    editOrganizationCenters.append(new Option(name, name, false, selected.includes(name)));
+                });
+            editOrganizationCenters.prop('disabled', !organization).trigger('change.select2');
+        }
+        editOrganization.on('change', function () { refreshEditOrganizationCenters(); });
 
         function showEditUserErrors(messages) {
             const errors = $('#editUserErrors').empty().prop('hidden', false);
@@ -894,6 +916,13 @@
                 $('#edit_name').val(res.name);
                 $('#edit_email').val(res.email);
                 $('#edit_address').val(res.address);
+                const isOrganizationUser = ['MFI', 'Cooperative'].includes(res.role);
+                $('#editOrganizationSection').prop('hidden', !isOrganizationUser);
+                editOrganizationRole.val(res.role).prop('disabled', !isOrganizationUser);
+                editOrganization.prop('disabled', !isOrganizationUser).prop('required', isOrganizationUser);
+                refreshEditOrganizations(String(res.mfi_type || '').trim().toUpperCase());
+                editOrganizationCenters.prop('required', isOrganizationUser);
+                refreshEditOrganizationCenters(res.sedp_center || []);
                 const isDistributor = ['Provincial Distributor', 'Area Distributor'].includes(res.role);
                 $('#editDistributorPersonnelSection').prop('hidden', !isDistributor);
                 $('#edit_user_role').val(res.role);
@@ -918,6 +947,11 @@
                     editDistributorSelect.select2({width: '100%', dropdownParent: $('#editUserModal'),
                         placeholder: 'Search distributor name, code or area', allowClear: true, minimumResultsForSearch: 0, theme: 'bootstrap-5'});
                 }
+                if ($.fn.select2 && isOrganizationUser) {
+                    [editOrganization, editOrganizationCenters].forEach(select => {
+                        if (!select.hasClass('select2-hidden-accessible')) select.select2({width: '100%', dropdownParent: $('#editUserModal'), theme: 'bootstrap-5'});
+                    });
+                }
             }).fail(function () {
                 if (requestId !== editUserRequestId) return;
                 Swal.fire({icon: 'error', title: 'Unable to open user', text: 'Please refresh and try again.'});
@@ -936,6 +970,10 @@
                 else editDistributorSelect.trigger('focus');
                 return;
             }
+            if (['MFI', 'Cooperative'].includes(editUserData.role) && (!editOrganization.val() || !(editOrganizationCenters.val() || []).length)) {
+                showEditUserErrors(['Select an MFI or cooperative and at least one of its assigned centers.']);
+                return;
+            }
             if (!this.reportValidity()) return;
             const data = {
                 id: $('#edit_user_id').val(), name: $('#edit_name').val(),
@@ -944,6 +982,11 @@
             if (isDistributor) {
                 data.is_distributor_personnel = isPersonnel ? 1 : 0;
                 data.assigned_distributor_user_id = isPersonnel ? editDistributorSelect.val() : null;
+            }
+            if (['MFI', 'Cooperative'].includes(editUserData.role)) {
+                data.role = editOrganizationRole.val();
+                data.mfi_type = editOrganization.val();
+                data.sedp_center = editOrganizationCenters.val() || [];
             }
             savingEditUser = true;
             $('#saveUser').prop('disabled', true).text('Saving…');
@@ -1492,7 +1535,7 @@
             }
 
             const isAdmin = selectedRole === 'Admin';
-            const isSedp = selectedRole === 'MFI';
+            const isSedp = ['MFI', 'Cooperative'].includes(selectedRole);
             const isAdminLike = isAdmin || isSedp;
             const isProvincialDistributor = selectedRole === 'Provincial Distributor';
             const isAreaDistributor = selectedRole === 'Area Distributor';
@@ -1515,6 +1558,7 @@
             adminOnlyEmploymentFields.toggle(isAdmin);
             sedpFields.toggle(isSedp);
             mfiTypeSelect.prop('disabled', !isSedp).prop('required', isSedp);
+            if (isSedp) refreshMfiCenters();
             if (isSedp && typeof window.ensureSedpCenterSelect2 === 'function') {
                 setTimeout(window.ensureSedpCenterSelect2, 0);
             }
@@ -1609,7 +1653,7 @@
             const requestId = ++partnerCodeRequestId;
             partnerCode.val('');
 
-            if (!role || role === 'Admin' || role === 'MFI' || isDistributorPersonnel()) {
+            if (!role || ['Admin', 'MFI', 'Cooperative'].includes(role) || isDistributorPersonnel()) {
                 partnerCode.val('');
                 return;
             }

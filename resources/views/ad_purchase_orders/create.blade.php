@@ -64,7 +64,7 @@
     .product-search .form-control { padding-left: 34px; }
     .product-grid { display: block; }
     .product-list { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 220px), 1fr)); gap: 16px; }
-    .product-list + .ad-product-collapse { margin-top: 16px; }
+    .product-list + .ad-product-collapse, .ad-product-collapse + .ad-product-collapse { margin-top: 16px; }
     .ad-product-collapse { border: 1px solid #e5e7eb; border-radius: 8px; overflow: hidden; background: #fff; }
     .ad-product-toggle { width: 100%; display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 14px 16px; border: 0; background: #f8fafc; color: #101828; text-align: left; }
     .ad-product-toggle strong { display: block; font-size: 14px; }
@@ -107,12 +107,12 @@
     .product-card:not(.is-selected) .size-variant-panel { display: none; }
     .color-variant-title { margin: 0 0 8px; color: #344054; font-size: 11px; font-weight: 800; text-transform: uppercase; }
     .size-variant-title { margin: 0 0 8px; color: #344054; font-size: 11px; font-weight: 800; text-transform: uppercase; }
-    .color-variant-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
-    .size-variant-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
-    .color-variant { display: grid; grid-template-columns: 18px minmax(0, 1fr) 58px; align-items: center; gap: 7px; padding: 8px; border: 1px solid #e5e7eb; border-radius: 8px; background: #fcfcfd; }
-    .size-variant { display: grid; grid-template-columns: minmax(0, 1fr) 58px; align-items: center; gap: 7px; padding: 8px; border: 1px solid #e5e7eb; border-radius: 8px; background: #fcfcfd; }
-    .size-variant.is-other { grid-column: 1 / -1; grid-template-columns: minmax(90px, 1fr) 58px; }
-    .size-other-field { grid-column: 1 / -1; }
+    .color-variant-grid, .size-variant-grid { display: grid; grid-template-columns: minmax(0, 1fr); gap: 8px; }
+    .color-variant, .size-variant { display: grid; align-items: center; gap: 8px; min-width: 0; padding: 8px 10px; border: 1px solid #e5e7eb; border-radius: 8px; background: #f8fafc; }
+    .color-variant { grid-template-columns: 14px minmax(0, 1fr) 76px; }
+    .size-variant, .size-variant.is-other { grid-template-columns: minmax(0, 1fr) 76px; }
+    .size-variant.is-other { grid-column: 1 / -1; }
+    .size-other-field { grid-column: 1 / -1; min-width: 0; }
     .color-dot { width: 14px; height: 14px; border-radius: 50%; border: 1px solid #cbd5e1; }
     .color-dot.white { background: #fff; }
     .color-dot.choco { background: #6f4e37; }
@@ -120,10 +120,8 @@
     .color-dot.green { background: #16a34a; }
     .color-dot.yellow { background: #f59e0b; }
     .color-dot.red { background: #ef4444; }
-    .color-variant label { margin: 0; color: #475467; font-size: 12px; font-weight: 700; }
-    .size-variant label { margin: 0; color: #475467; font-size: 12px; font-weight: 700; }
-    .color-qty { min-height: 30px; padding: 4px 6px; text-align: center; font-weight: 800; }
-    .size-qty { min-height: 30px; padding: 4px 6px; text-align: center; font-weight: 800; }
+    .color-variant label, .size-variant label { min-width: 0; margin: 0; color: #344054; font-size: 12px; font-weight: 700; line-height: 1.4; overflow-wrap: anywhere; }
+    .color-variant .color-qty, .size-variant .size-qty { width: 100%; min-width: 0; min-height: 40px; padding: 6px; border-color: #cbd5e1; background: #fff; text-align: center; font-size: 14px; font-weight: 700; font-variant-numeric: tabular-nums; }
     .product-empty-search { display: none; grid-column: 1 / -1; margin: 0; padding: 24px; border: 1px dashed #cbd5e1; border-radius: 8px; background: #f8fafc; color: #667085; text-align: center; }
     .product-empty-search.is-visible { display: block; }
     .summary-card { position: sticky; top: calc(var(--adpo-top-offset) + 16px); display: flex; flex-direction: column; width: 100%; max-height: calc(100vh - var(--adpo-top-offset) - 32px); max-height: calc(100dvh - var(--adpo-top-offset) - 32px); overflow: hidden; border: 1px solid #e6e9ef; border-radius: 8px; padding: 0; background: #fff; box-shadow: 0 10px 26px rgba(15, 23, 42, .06); scroll-margin-top: calc(var(--adpo-top-offset) + 88px); }
@@ -167,7 +165,6 @@
     }
     @media (max-width: 768px) {
         .adpo-info-grid { grid-template-columns: 1fr; }
-        .product-list { grid-template-columns: repeat(2, minmax(0, 1fr)); }
         .adpo-brand, .adpo-product-toolbar, .adpo-topbar, .adpo-section-head { align-items: stretch; flex-direction: column; }
         .adpo-product-tools { grid-template-columns: 1fr; max-width: none; }
     }
@@ -210,8 +207,8 @@
         .product-card { min-height: 0; padding: 11px; }
         .product-image { height: 132px; }
         .qty-control { min-height: 38px; font-size: 16px; }
-        .color-variant-grid, .size-variant-grid { grid-template-columns: 1fr; }
         .color-variant, .size-variant { min-height: 46px; }
+        .color-variant .color-qty, .size-variant .size-qty { font-size: 16px; }
         .product-search .form-control, #productSort { min-height: 42px; font-size: 16px; }
         .adpo-side { padding: 16px 18px; }
     }
@@ -620,15 +617,20 @@
                     </div>
 
                     @php
-                        $regularProducts = $products->filter(fn($product) => (int) ($product->for_ad ?? 0) !== 1);
-                        // dd($regularProducts);
-                        $adProducts = $products->filter(fn($product) => (int) ($product->for_ad ?? 0) === 1);
-                        $hasSelectedAdProduct = $adProducts->contains(function ($product) use ($prefillProductId) {
+                        $partsProducts = $products->filter(fn($product) => strtolower(trim((string) $product->item_type)) === 'parts');
+                        $otherProducts = $products->reject(fn($product) => strtolower(trim((string) $product->item_type)) === 'parts');
+                        $regularProducts = $otherProducts->filter(fn($product) => (int) ($product->for_ad ?? 0) !== 1);
+                        $adProducts = $otherProducts->filter(fn($product) => (int) ($product->for_ad ?? 0) === 1);
+                        $productGroups = [
+                            ['id' => 'adProductCollapse', 'title' => 'Marketing Collateral Products', 'description' => 'product(s) tagged for Marketing Collateral', 'products' => $adProducts],
+                            ['id' => 'partsProductCollapse', 'title' => 'Product Parts', 'description' => 'item(s) tagged as Product Parts', 'products' => $partsProducts],
+                        ];
+                        $hasSelectedProduct = function ($product) use ($prefillProductId) {
                             $oldQty = old('products.' . $product->id . '.qty', (int) $prefillProductId === (int) $product->id ? 1 : 0);
                             $oldColorQty = collect(old('products.' . $product->id . '.colors', []))->sum(fn($qty) => (int) $qty);
                             $oldSizeQty = collect(old('products.' . $product->id . '.sizes', []))->sum(fn($qty) => (int) $qty);
                             return old('products.' . $product->id . '.selected') || (int) $oldQty > 0 || $oldColorQty > 0 || $oldSizeQty > 0;
-                        });
+                        };
                     @endphp
 
                     <div class="product-grid" id="productGrid">
@@ -727,7 +729,7 @@
                                 </div>
                             </div>
                         @empty
-                            @if($adProducts->isEmpty())
+                            @if($products->isEmpty())
                             <div class="alert alert-info empty-products">
                                 <i class="bi bi-info-circle"></i> No active products available for purchase order.
                             </div>
@@ -735,121 +737,126 @@
                         @endforelse
                         </div>
 
-                        @if($adProducts->isNotEmpty())
-                            <div class="ad-product-collapse">
-                                <button class="ad-product-toggle"
-                                        type="button"
-                                        data-bs-toggle="collapse"
-                                        data-bs-target="#adProductCollapse"
-                                        aria-expanded="{{ $hasSelectedAdProduct ? 'true' : 'false' }}"
-                                        aria-controls="adProductCollapse">
-                                    <span>
-                                        <strong>Marketing Collateral Products</strong>
-                                        <small>{{ $adProducts->count() }} product(s) tagged for Marketing Collateral</small>
-                                    </span>
-                                    <i class="bi bi-chevron-down"></i>
-                                </button>
-                                <div class="collapse {{ $hasSelectedAdProduct ? 'show' : '' }}" id="adProductCollapse">
-                                    <div class="ad-product-body">
-                                        <div class="product-list" data-product-list>
-                                            @foreach($adProducts as $product)
-                                                @php
-                                                    $unitPrice = $product->distributorPurchaseOrderPrice(auth()->user());
-                                                    $oldQty = old('products.' . $product->id . '.qty', (int) $prefillProductId === (int) $product->id ? 1 : 0);
-                                                    $oldSelected = old('products.' . $product->id . '.selected') || (int) $oldQty > 0;
-                                                    $productName = $product->item ?: $product->product_name;
-                                                    $productDescription = $product->item_description ?: $product->description;
-                                                    $isBundle = ($product->item_type ?? 'product') === 'bundle';
-                                                    $isStoveKit = strpos(strtolower(trim((string) $productName)), 'gaz lite stove kit') !== false;
-                                                    $isUniform = strpos(strtolower(trim((string) $productName)), 'gaz lite authorized retail partner uniform') !== false;
-                                                    $isLpgRefill = strpos(strtolower(trim((string) $productName)), 'lpg refill') !== false;
-                                                    $availableStoveKitColors = $isStoveKit ? $product->availableStoveKitColors() : [];
-                                                    $oldColors = old('products.' . $product->id . '.colors', []);
-                                                    $oldColorQty = collect($oldColors)->sum(fn($qty) => (int) $qty);
-                                                    $oldSizes = old('products.' . $product->id . '.sizes', []);
-                                                    $oldSizeQty = collect($oldSizes)->sum(fn($qty) => (int) $qty);
-                                                    $oldQty = ($isStoveKit && $oldColorQty > 0) || ($isUniform && $oldSizeQty > 0)
-                                                        ? ($isStoveKit ? $oldColorQty : $oldSizeQty)
-                                                        : $oldQty;
-                                                    $oldSelected = old('products.' . $product->id . '.selected') || (int) $oldQty > 0;
-                                                    $isFavorite = $favoriteProductIds->contains((int) $product->id);
-                                                    $imagePath = $product->item_image && file_exists(public_path('uploads/products/' . $product->item_image))
-                                                        ? asset('uploads/products/' . $product->item_image)
-                                                        : asset('design/assets/images/products/empty-shopping-bag.gif');
-                                                @endphp
-                                                <div class="product-card {{ $oldSelected ? 'is-selected' : '' }} {{ $isFavorite ? 'is-favorite' : '' }}" data-product-id="{{ $product->id }}" data-name="{{ strtolower((string) $productName) }}" data-price="{{ $unitPrice }}" data-has-colors="{{ $isStoveKit ? '1' : '0' }}" data-has-sizes="{{ $isUniform ? '1' : '0' }}" data-is-lpg-refill="{{ $isLpgRefill ? '1' : '0' }}" data-is-favorite="{{ $isFavorite ? '1' : '0' }}">
-                                                    <button type="button" class="product-favorite-btn js-product-favorite {{ $isFavorite ? 'is-favorite' : '' }}" data-url="{{ route('ad-purchase-orders.products.favorite', $product->id) }}" title="{{ $isFavorite ? 'Remove from favorites' : 'Add to favorites' }}" aria-label="{{ $isFavorite ? 'Remove ' . $productName . ' from favorites' : 'Add ' . $productName . ' to favorites' }}">
-                                                        <i class="bi {{ $isFavorite ? 'bi-star-fill' : 'bi-star' }}"></i>
-                                                    </button>
-                                                    <input type="checkbox" class="form-check-input product-check js-product-check" name="products[{{ $product->id }}][selected]" value="1" @if($oldSelected) checked @endif aria-label="Select {{ $productName }}">
-                                                    <span class="product-selected-badge"><i class="bi bi-check2"></i> Selected</span>
-                                                    <div class="{{ $isBundle ? 'product-image is-bundle' : 'product-image' }}">
-                                                        @if($isBundle)
-                                                            <div class="bundle-store-image-frame">
+                        @foreach($productGroups as $productGroup)
+                            @if($productGroup['products']->isNotEmpty())
+                                @php
+                                    $hasSelectedGroupProduct = $productGroup['products']->contains($hasSelectedProduct);
+                                @endphp
+                                <div class="ad-product-collapse">
+                                    <button class="ad-product-toggle"
+                                            type="button"
+                                            data-bs-toggle="collapse"
+                                            data-bs-target="#{{ $productGroup['id'] }}"
+                                            aria-expanded="{{ $hasSelectedGroupProduct ? 'true' : 'false' }}"
+                                            aria-controls="{{ $productGroup['id'] }}">
+                                        <span>
+                                            <strong>{{ $productGroup['title'] }}</strong>
+                                            <small>{{ $productGroup['products']->count() }} {{ $productGroup['description'] }}</small>
+                                        </span>
+                                        <i class="bi bi-chevron-down"></i>
+                                    </button>
+                                    <div class="collapse {{ $hasSelectedGroupProduct ? 'show' : '' }}" id="{{ $productGroup['id'] }}" data-product-collapse>
+                                        <div class="ad-product-body">
+                                            <div class="product-list" data-product-list>
+                                                @foreach($productGroup['products'] as $product)
+                                                    @php
+                                                        $unitPrice = $product->distributorPurchaseOrderPrice(auth()->user());
+                                                        $oldQty = old('products.' . $product->id . '.qty', (int) $prefillProductId === (int) $product->id ? 1 : 0);
+                                                        $oldSelected = old('products.' . $product->id . '.selected') || (int) $oldQty > 0;
+                                                        $productName = $product->item ?: $product->product_name;
+                                                        $productDescription = $product->item_description ?: $product->description;
+                                                        $isBundle = ($product->item_type ?? 'product') === 'bundle';
+                                                        $isStoveKit = strpos(strtolower(trim((string) $productName)), 'gaz lite stove kit') !== false;
+                                                        $isUniform = strpos(strtolower(trim((string) $productName)), 'gaz lite authorized retail partner uniform') !== false;
+                                                        $isLpgRefill = strpos(strtolower(trim((string) $productName)), 'lpg refill') !== false;
+                                                        $availableStoveKitColors = $isStoveKit ? $product->availableStoveKitColors() : [];
+                                                        $oldColors = old('products.' . $product->id . '.colors', []);
+                                                        $oldColorQty = collect($oldColors)->sum(fn($qty) => (int) $qty);
+                                                        $oldSizes = old('products.' . $product->id . '.sizes', []);
+                                                        $oldSizeQty = collect($oldSizes)->sum(fn($qty) => (int) $qty);
+                                                        $oldQty = ($isStoveKit && $oldColorQty > 0) || ($isUniform && $oldSizeQty > 0)
+                                                            ? ($isStoveKit ? $oldColorQty : $oldSizeQty)
+                                                            : $oldQty;
+                                                        $oldSelected = old('products.' . $product->id . '.selected') || (int) $oldQty > 0;
+                                                        $isFavorite = $favoriteProductIds->contains((int) $product->id);
+                                                        $imagePath = $product->item_image && file_exists(public_path('uploads/products/' . $product->item_image))
+                                                            ? asset('uploads/products/' . $product->item_image)
+                                                            : asset('design/assets/images/products/empty-shopping-bag.gif');
+                                                    @endphp
+                                                    <div class="product-card {{ $oldSelected ? 'is-selected' : '' }} {{ $isFavorite ? 'is-favorite' : '' }}" data-product-id="{{ $product->id }}" data-name="{{ strtolower((string) $productName) }}" data-price="{{ $unitPrice }}" data-has-colors="{{ $isStoveKit ? '1' : '0' }}" data-has-sizes="{{ $isUniform ? '1' : '0' }}" data-is-lpg-refill="{{ $isLpgRefill ? '1' : '0' }}" data-is-favorite="{{ $isFavorite ? '1' : '0' }}">
+                                                        <button type="button" class="product-favorite-btn js-product-favorite {{ $isFavorite ? 'is-favorite' : '' }}" data-url="{{ route('ad-purchase-orders.products.favorite', $product->id) }}" title="{{ $isFavorite ? 'Remove from favorites' : 'Add to favorites' }}" aria-label="{{ $isFavorite ? 'Remove ' . $productName . ' from favorites' : 'Add ' . $productName . ' to favorites' }}">
+                                                            <i class="bi {{ $isFavorite ? 'bi-star-fill' : 'bi-star' }}"></i>
+                                                        </button>
+                                                        <input type="checkbox" class="form-check-input product-check js-product-check" name="products[{{ $product->id }}][selected]" value="1" @if($oldSelected) checked @endif aria-label="Select {{ $productName }}">
+                                                        <span class="product-selected-badge"><i class="bi bi-check2"></i> Selected</span>
+                                                        <div class="{{ $isBundle ? 'product-image is-bundle' : 'product-image' }}">
+                                                            @if($isBundle)
+                                                                <div class="bundle-store-image-frame">
+                                                                    <img src="{{ $imagePath }}" alt="{{ $productName }}">
+                                                                </div>
+                                                                <span class="bundle-store-badge"><i class="bi bi-boxes"></i></span>
+                                                            @else
                                                                 <img src="{{ $imagePath }}" alt="{{ $productName }}">
-                                                            </div>
-                                                            <span class="bundle-store-badge"><i class="bi bi-boxes"></i></span>
-                                                        @else
-                                                            <img src="{{ $imagePath }}" alt="{{ $productName }}">
-                                                        @endif
-                                                    </div>
-                                                    <div class="product-body">
-                                                        <p class="product-name">{{ $productName }}</p>
-                                                        <p class="product-desc">{{ \Illuminate\Support\Str::limit($productDescription, 100) }}</p>
-                                                        <div class="product-meta">
-                                                            <div>
-                                                                <span class="product-price-label">{{ $product->usesVisminPriceFor(auth()->user()) ? 'VisMin Price' : 'Unit Price' }}</span>
-                                                                <div class="product-price">PHP {{ number_format($unitPrice, 2) }}</div>
-                                                            </div>
-                                                            <div class="qty-group">
-                                                                <label class="form-label mb-1 small text-muted">Qty</label>
-                                                                <input type="number" name="products[{{ $product->id }}][qty]" class="form-control form-control-sm qty-control js-product-qty" value="{{ $oldQty }}" min="0" data-price="{{ $unitPrice }}" aria-label="Quantity for {{ $productName }}" @if($isStoveKit || $isUniform) readonly @endif>
-                                                            </div>
+                                                            @endif
                                                         </div>
-                                                        @if($isStoveKit)
-                                                            <div class="color-variant-panel">
-                                                                <p class="color-variant-title">Color Quantity</p>
-                                                                @if(!empty($availableStoveKitColors))
-                                                                    <div class="color-variant-grid">
-                                                                        @foreach($availableStoveKitColors as $colorValue => $colorLabel)
-                                                                            <div class="color-variant">
-                                                                                <span class="color-dot {{ $colorValue }}"></span>
-                                                                                <label for="product_{{ $product->id }}_{{ $colorValue }}">{{ $colorLabel }}</label>
-                                                                                <input type="number" id="product_{{ $product->id }}_{{ $colorValue }}" name="products[{{ $product->id }}][colors][{{ $colorValue }}]" class="form-control form-control-sm color-qty js-color-qty" value="{{ old('products.' . $product->id . '.colors.' . $colorValue, 0) }}" min="0" aria-label="{{ $colorLabel }} quantity for {{ $productName }}">
-                                                                            </div>
-                                                                        @endforeach
-                                                                    </div>
-                                                                @else
-                                                                    <div class="text-muted small">No stove kit colors are available.</div>
-                                                                @endif
-                                                            </div>
-                                                        @endif
-                                                        @if($isUniform)
-                                                            <div class="size-variant-panel">
-                                                                <p class="size-variant-title">Size Quantity</p>
-                                                                <div class="size-variant-grid">
-                                                                    @foreach($uniformSizes as $sizeValue => $sizeLabel)
-                                                                        <div class="size-variant">
-                                                                            <label for="product_{{ $product->id }}_{{ $sizeValue }}">{{ $sizeLabel }}</label>
-                                                                            <input type="number" id="product_{{ $product->id }}_{{ $sizeValue }}" name="products[{{ $product->id }}][sizes][{{ $sizeValue }}]" class="form-control form-control-sm size-qty js-size-qty" value="{{ old('products.' . $product->id . '.sizes.' . $sizeValue, 0) }}" min="0" aria-label="{{ $sizeLabel }} quantity for {{ $productName }}">
-                                                                        </div>
-                                                                    @endforeach
-                                                                    <div class="size-variant is-other">
-                                                                        <label for="product_{{ $product->id }}_other">Other</label>
-                                                                        <input type="number" id="product_{{ $product->id }}_other" name="products[{{ $product->id }}][sizes][other]" class="form-control form-control-sm size-qty js-size-qty js-other-size-qty" value="{{ old('products.' . $product->id . '.sizes.other', 0) }}" min="0" aria-label="Other size quantity for {{ $productName }}">
-                                                                        <input type="text" name="products[{{ $product->id }}][other_size]" class="form-control form-control-sm size-other-field js-other-size-label d-none" value="{{ old('products.' . $product->id . '.other_size') }}" placeholder="Enter other size" aria-label="Other size for {{ $productName }}">
-                                                                    </div>
+                                                        <div class="product-body">
+                                                            <p class="product-name">{{ $productName }}</p>
+                                                            <p class="product-desc">{{ \Illuminate\Support\Str::limit($productDescription, 100) }}</p>
+                                                            <div class="product-meta">
+                                                                <div>
+                                                                    <span class="product-price-label">{{ $product->usesVisminPriceFor(auth()->user()) ? 'VisMin Price' : 'Unit Price' }}</span>
+                                                                    <div class="product-price">PHP {{ number_format($unitPrice, 2) }}</div>
+                                                                </div>
+                                                                <div class="qty-group">
+                                                                    <label class="form-label mb-1 small text-muted">Qty</label>
+                                                                    <input type="number" name="products[{{ $product->id }}][qty]" class="form-control form-control-sm qty-control js-product-qty" value="{{ $oldQty }}" min="0" data-price="{{ $unitPrice }}" aria-label="Quantity for {{ $productName }}" @if($isStoveKit || $isUniform) readonly @endif>
                                                                 </div>
                                                             </div>
-                                                        @endif
+                                                            @if($isStoveKit)
+                                                                <div class="color-variant-panel">
+                                                                    <p class="color-variant-title">Color Quantity</p>
+                                                                    @if(!empty($availableStoveKitColors))
+                                                                        <div class="color-variant-grid">
+                                                                            @foreach($availableStoveKitColors as $colorValue => $colorLabel)
+                                                                                <div class="color-variant">
+                                                                                    <span class="color-dot {{ $colorValue }}"></span>
+                                                                                    <label for="product_{{ $product->id }}_{{ $colorValue }}">{{ $colorLabel }}</label>
+                                                                                    <input type="number" id="product_{{ $product->id }}_{{ $colorValue }}" name="products[{{ $product->id }}][colors][{{ $colorValue }}]" class="form-control form-control-sm color-qty js-color-qty" value="{{ old('products.' . $product->id . '.colors.' . $colorValue, 0) }}" min="0" aria-label="{{ $colorLabel }} quantity for {{ $productName }}">
+                                                                                </div>
+                                                                            @endforeach
+                                                                        </div>
+                                                                    @else
+                                                                        <div class="text-muted small">No stove kit colors are available.</div>
+                                                                    @endif
+                                                                </div>
+                                                            @endif
+                                                            @if($isUniform)
+                                                                <div class="size-variant-panel">
+                                                                    <p class="size-variant-title">Size Quantity</p>
+                                                                    <div class="size-variant-grid">
+                                                                        @foreach($uniformSizes as $sizeValue => $sizeLabel)
+                                                                            <div class="size-variant">
+                                                                                <label for="product_{{ $product->id }}_{{ $sizeValue }}">{{ $sizeLabel }}</label>
+                                                                                <input type="number" id="product_{{ $product->id }}_{{ $sizeValue }}" name="products[{{ $product->id }}][sizes][{{ $sizeValue }}]" class="form-control form-control-sm size-qty js-size-qty" value="{{ old('products.' . $product->id . '.sizes.' . $sizeValue, 0) }}" min="0" aria-label="{{ $sizeLabel }} quantity for {{ $productName }}">
+                                                                            </div>
+                                                                        @endforeach
+                                                                        <div class="size-variant is-other">
+                                                                            <label for="product_{{ $product->id }}_other">Other</label>
+                                                                            <input type="number" id="product_{{ $product->id }}_other" name="products[{{ $product->id }}][sizes][other]" class="form-control form-control-sm size-qty js-size-qty js-other-size-qty" value="{{ old('products.' . $product->id . '.sizes.other', 0) }}" min="0" aria-label="Other size quantity for {{ $productName }}">
+                                                                            <input type="text" name="products[{{ $product->id }}][other_size]" class="form-control form-control-sm size-other-field js-other-size-label d-none" value="{{ old('products.' . $product->id . '.other_size') }}" placeholder="Enter other size" aria-label="Other size for {{ $productName }}">
+                                                                        </div>
+                                                                    </div>
+                                                                </div>
+                                                            @endif
+                                                        </div>
                                                     </div>
-                                                </div>
-                                            @endforeach
+                                                @endforeach
+                                            </div>
                                         </div>
                                     </div>
                                 </div>
-                            </div>
-                        @endif
+                            @endif
+                        @endforeach
 
                         <div class="product-empty-search" id="productEmptySearch">
                             <i class="bi bi-search"></i>
@@ -1010,7 +1017,6 @@ document.addEventListener('DOMContentLoaded', function () {
     const favoriteFilter = document.getElementById('favoriteFilter');
     const favoriteCount = document.getElementById('favoriteCount');
     const productEmptySearch = document.getElementById('productEmptySearch');
-    const adProductCollapse = document.getElementById('adProductCollapse');
     const deliveryFee = document.getElementById('deliveryFee');
     const voucherCodeWrap = document.getElementById('voucherCodeWrap');
     const voucherCode = document.getElementById('voucherCode');
@@ -1505,7 +1511,6 @@ document.addEventListener('DOMContentLoaded', function () {
     function filterProducts() {
         const term = search.value.toLowerCase().trim();
         let visibleCount = 0;
-        let visibleAdCount = 0;
 
         document.querySelectorAll('.product-card').forEach(function (card) {
             const matchesSearch = card.dataset.name.indexOf(term) !== -1;
@@ -1515,16 +1520,28 @@ document.addEventListener('DOMContentLoaded', function () {
 
             if (isVisible) {
                 visibleCount += 1;
-                if (card.closest('#adProductCollapse')) {
-                    visibleAdCount += 1;
-                }
             }
         });
 
         productEmptySearch.classList.toggle('is-visible', (term !== '' || showFavoritesOnly) && visibleCount === 0);
 
-        if (term !== '' && visibleAdCount > 0 && adProductCollapse && window.bootstrap) {
-            bootstrap.Collapse.getOrCreateInstance(adProductCollapse, { toggle: false }).show();
+        if ((term !== '' || showFavoritesOnly) && window.bootstrap) {
+            grid.querySelectorAll('[data-product-collapse]').forEach(function (section) {
+                if (section.querySelector('.product-card:not(.is-hidden)')) {
+                    // Bootstrap ignores show() while a closing transition is running.
+                    if (section.classList.contains('collapsing') && section.previousElementSibling.getAttribute('aria-expanded') === 'false') {
+                        if (!section.dataset.revealAfterCollapse) {
+                            section.dataset.revealAfterCollapse = '1';
+                            section.addEventListener('hidden.bs.collapse', function () {
+                                delete section.dataset.revealAfterCollapse;
+                                filterProducts();
+                            }, { once: true });
+                        }
+                        return;
+                    }
+                    bootstrap.Collapse.getOrCreateInstance(section, { toggle: false }).show();
+                }
+            });
         }
     }
 

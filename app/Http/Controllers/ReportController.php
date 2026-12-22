@@ -64,7 +64,7 @@ class ReportController extends Controller
             return;
         }
 
-        if ($role !== 'mfi') {
+        if (!$user->hasOrganizationAccess()) {
             abort(403);
         }
 
@@ -135,7 +135,7 @@ class ReportController extends Controller
         $centerKey = $this->normalizeSignupCenter($center);
         $authUser = auth()->user();
 
-        if (strtolower(trim((string) ($authUser->role ?? ''))) === 'mfi') {
+        if ($authUser && $authUser->hasOrganizationAccess()) {
             $territoryKeys = $this->splitSignupTerritories($authUser->territory ?? '')
                 ->map(function ($territoryCenter) {
                     return $this->normalizeSignupCenter($territoryCenter);
@@ -711,7 +711,7 @@ class ReportController extends Controller
 
             $authUser = auth()->user();
 
-            if (strtolower(trim((string) ($authUser->role ?? ''))) === 'mfi') {
+            if ($authUser && $authUser->hasOrganizationAccess()) {
                 $territoryKeys = $this->splitSignupTerritories($authUser->territory ?? '')
                     ->map(function ($territoryCenter) {
                         return $this->normalizeSignupCenter($territoryCenter);
@@ -1231,7 +1231,7 @@ class ReportController extends Controller
     {
         $user = auth()->user();
 
-        if (strtolower(trim((string) ($user->role ?? ''))) !== 'mfi') {
+        if (!$user || !$user->hasOrganizationAccess()) {
             return true;
         }
 
@@ -1248,7 +1248,7 @@ class ReportController extends Controller
         $emptyMonths = array_fill_keys($monthKeys, 0.0);
         $centerFilterKey = $this->normalizeSignupCenter($centerFilter);
         $authUser = auth()->user();
-        $isMfi = strtolower(trim((string) ($authUser->role ?? ''))) === 'mfi';
+        $isMfi = ($authUser && $authUser->hasOrganizationAccess());
         $allowedCenters = $isMfi
             ? $this->splitSignupTerritories($authUser->territory ?? '')->map(function ($territory) {
                 return $this->normalizeSignupCenter($territory);
@@ -1420,7 +1420,7 @@ class ReportController extends Controller
         $centerOptions = $centers->pluck('name')->filter()->values();
         $centerKeyToName = [];
         $authUser = auth()->user();
-        $authIsSedp = strtolower(trim((string) ($authUser->role ?? ''))) === 'mfi';
+        $authIsSedp = ($authUser && $authUser->hasOrganizationAccess());
         $allowedCenterKeys = null;
         $territoryCenters = collect();
 
@@ -1491,7 +1491,7 @@ class ReportController extends Controller
             }
         }
 
-        $sedpUsers = User::whereRaw('LOWER(TRIM(role)) = ?', ['mfi'])
+        $sedpUsers = User::whereIn(DB::raw('LOWER(TRIM(role))'), ['mfi', 'cooperative'])
             ->whereIn('designation', ['CDW', 'CDW2', 'SPOM'])
             ->orderBy('designation')
             ->orderBy('name')
@@ -3198,7 +3198,7 @@ class ReportController extends Controller
             ? Carbon::parse($request->as_of)->endOfDay()
             : Carbon::today()->endOfDay();
         $authUser = auth()->user();
-        $isSedp = strtolower(trim((string) ($authUser->role ?? ''))) === 'mfi';
+        $isSedp = ($authUser && $authUser->hasOrganizationAccess());
         $allowedCenterKeys = $isSedp
             ? $this->splitSignupTerritories($authUser->territory ?? '')
                 ->map(function ($center) { return $this->normalizeSignupCenter($center); })

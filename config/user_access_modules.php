@@ -45,6 +45,7 @@ return [
         $row('settings.raffles', 'Raffles', 'Raffles, entries, and draws', ['view' => ['raffles'], 'add' => ['raffles.store', 'raffles.entries.store'], 'edit' => ['raffles.update', 'raffles.draw'], 'delete' => ['raffles.destroy', 'raffles.entries.destroy']], 'can_access_settings', ['settings.campaigns']),
         $row('settings.areas', 'Areas', 'Area directory and settings', ['view' => ['areas'], 'add' => ['areas.store'], 'edit' => ['areas.update'], 'delete' => ['areas.destroy']], 'can_access_settings', ['settings.campaigns']),
         $row('settings.mfis', 'MFIs', 'MFI records and customer-name visibility', ['view' => ['mfis.index'], 'add' => ['mfis.store'], 'edit' => ['mfis.update'], 'delete' => ['mfis.destroy']], 'can_access_settings', ['settings.campaigns']),
+        $row('settings.cooperatives', 'Cooperatives', 'Cooperative records, center assignments, and customer-name visibility', ['view' => ['cooperatives.index'], 'add' => ['cooperatives.store'], 'edit' => ['cooperatives.update'], 'delete' => ['cooperatives.destroy']], 'can_access_settings'),
     ]],
     'reports' => ['label' => 'Reports', 'icon' => 'fa-chart-line', 'modules' => [
         $row('reports.sales', 'Daily Sales & Remittance Report', 'Daily sales and remittance details', ['view' => ['dsr', 'reports.daily.export']], 'can_access_reports'),

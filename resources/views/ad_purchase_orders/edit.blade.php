@@ -2,7 +2,6 @@
 
 @section('css')
 <style>
-    .dpo-edit-page{--primary:#0b5ed7;--ink:#172554;--muted:#64748b;--line:#dce6f0;max-width:1280px;margin:0 auto;padding-bottom:30px}
     .dpo-edit-hero{display:flex;align-items:center;justify-content:space-between;gap:18px;padding:22px 24px;margin-bottom:16px;color:#fff;background:linear-gradient(120deg,#0b3f82,#087ea4);border-radius:18px;box-shadow:0 16px 34px rgba(15,76,129,.18)}
     .dpo-edit-hero h3{margin:3px 0 4px;color:#fff;font-size:24px;font-weight:900}.dpo-edit-hero p{margin:0;opacity:.82;font-size:13px}.dpo-edit-kicker{font-size:10px;font-weight:900;letter-spacing:.1em;text-transform:uppercase;opacity:.72}.dpo-edit-status{padding:7px 12px;color:#9a3412;font-size:11px;font-weight:900;background:#ffedd5;border:1px solid #fed7aa;border-radius:999px;white-space:nowrap}
     .dpo-edit-card{margin-bottom:15px;background:#fff;border:1px solid var(--line);border-radius:15px;box-shadow:0 7px 22px rgba(15,23,42,.045);overflow:hidden}.dpo-edit-card-head{padding:16px 18px;border-bottom:1px solid var(--line)}.dpo-edit-card-head h5{margin:0;color:var(--ink);font-size:15px;font-weight:900}.dpo-edit-card-head p{margin:3px 0 0;color:var(--muted);font-size:12px}.dpo-edit-card-body{padding:18px}

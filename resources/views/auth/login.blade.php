@@ -113,12 +113,12 @@
                                 </span>
                             </label>
                             <label class="role-option">
-                                <input type="radio" name="selected_role" value="mfi" {{ $selectedRole === 'mfi' ? 'checked' : '' }} required>
+                                <input type="radio" name="selected_role" value="mfi" {{ in_array($selectedRole, ['mfi', 'cooperative'], true) ? 'checked' : '' }} required>
                                 <span class="role-option-body">
                                     <span class="role-option-icon">
                                         <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m3 8 9-5 9 5-9 5-9-5Z"/><path d="m6 10v6l6 3 6-3v-6"/></svg>
                                     </span>
-                                    <span><strong>MFI</strong><small>Centers</small></span>
+                                    <span><strong>MFI / Cooperative</strong><small>Centers</small></span>
                                     <svg class="role-check" viewBox="0 0 24 24" aria-hidden="true"><path d="m7 12 3 3 7-7"/></svg>
                                 </span>
                             </label>
@@ -278,7 +278,7 @@
     .role-option input:checked + .role-option-body .role-option-icon { color: #fff; background: var(--login-blue); }
     .role-option-icon svg { width: 17px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
     .role-option strong, .role-option small { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-    .role-option strong { color: #274157; font-size: 12px; font-weight: 850; }
+    .role-option strong { color: #274157; font-size: 12px; font-weight: 850; white-space: normal; overflow-wrap: anywhere; line-height: 1.35; }
     .role-option small { margin-top: 2px; color: #8393a1; font-size: 9px; font-weight: 700; text-transform: uppercase; letter-spacing: .04em; }
     .role-check { position: absolute; top: 5px; right: 5px; width: 18px; color: var(--login-blue); fill: none; stroke: currentColor; stroke-width: 2.5; stroke-linecap: round; stroke-linejoin: round; opacity: 0; transform: scale(.7); transition: .2s ease; }
     .role-option input:checked + .role-option-body .role-check { opacity: 1; transform: scale(1); }

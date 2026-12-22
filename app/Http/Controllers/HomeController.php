@@ -39,7 +39,7 @@ class HomeController extends Controller
      */
     public function index(Request $request)
     {
-        if (strtolower((string) auth()->user()->role) === 'mfi') {
+        if (auth()->user()->hasOrganizationAccess()) {
             return $this->sedpDashboard($request);
         }
 

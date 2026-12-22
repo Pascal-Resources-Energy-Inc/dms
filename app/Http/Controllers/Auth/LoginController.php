@@ -83,6 +83,7 @@ class LoginController extends Controller
         if ($selectedRole === $userRole) {
             return true;
         }
+        if ($selectedRole === 'mfi' && $user->hasOrganizationAccess()) return true;
 
         return $selectedRole === 'area distributor'
             && $user->hasAreaDistributorAccess();
@@ -153,6 +154,7 @@ class LoginController extends Controller
         switch (strtolower($user->role)) {
             case 'admin':
             case 'mfi':
+            case 'cooperative':
                 return '/';
             case 'area distributor':
             case 'provincial distributor':

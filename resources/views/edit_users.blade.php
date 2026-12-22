@@ -155,6 +155,15 @@
           <label class="form-label" for="edit_address">Address</label>
           <textarea id="edit_address" class="form-control" rows="3" placeholder="Address" maxlength="1000"></textarea>
         </div>
+        <div id="editOrganizationSection" class="mb-3" hidden>
+          <label class="form-label" for="edit_organization_role">Role Type <span class="text-danger">*</span></label>
+          <select id="edit_organization_role" class="form-select mb-3" disabled><option value="MFI">MFI</option><option value="Cooperative">Cooperative</option></select>
+          <label class="form-label" for="edit_mfi_type"><span id="editOrganizationLabel">MFI / Cooperative</span> <span class="text-danger">*</span></label>
+          <select id="edit_mfi_type" class="form-select mb-3" disabled><option value="">Select organization</option></select>
+          <label class="form-label" for="edit_sedp_center">Assigned centers <span class="text-danger">*</span></label>
+          <select id="edit_sedp_center" class="form-select" multiple disabled></select>
+          <small class="d-block text-muted mt-2">Choose the organization, then select its assigned centers.</small>
+        </div>
         <div id="editDistributorPersonnelSection" class="mb-3" hidden>
           <label class="form-label" for="edit_user_role">Role Type</label>
           <input type="text" id="edit_user_role" class="form-control mb-3" readonly>
@@ -195,6 +204,8 @@
 </div>
 
 <style>
+#editUserModal .modal-header { display: flex; flex-wrap: nowrap; align-items: center; gap: 12px; }
+#editUserModal .modal-header .btn-close { flex-shrink: 0; margin-left: auto; }
 #editUserModal #editUserForm { display: flex; flex-direction: column; min-height: 0; overflow: hidden; }
 #editUserModal .modal-body { overflow-y: auto; min-height: 0; overscroll-behavior: contain; }
 #editUserModal .modal-footer { flex-shrink: 0; }

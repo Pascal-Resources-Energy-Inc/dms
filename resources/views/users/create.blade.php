@@ -1,5 +1,5 @@
 @php
-    $restoreMfiForm = old('user_form') === 'new_user' && old('role') === 'MFI';
+    $restoreMfiForm = old('user_form') === 'new_user' && in_array(old('role'), ['MFI', 'Cooperative'], true);
 @endphp
 <div id="new_users" class="modal fade modal-select2" tabindex="-1" aria-labelledby="myModalLabel" aria-hidden="true" style="display: none;">
     <div class="modal-dialog modal-xl modal-dialog-scrollable">
@@ -32,7 +32,8 @@
                             <select id="roleFilter2" name="role" class="form-control select2 shadow-sm mb-2" required>
                                 <option value="">Select Role</option>
                                 <option value="Admin">Admin</option>
-                                <option value="MFI" {{ $restoreMfiForm ? 'selected' : '' }}>MFI</option>
+                                <option value="MFI" {{ $restoreMfiForm && old('role') === 'MFI' ? 'selected' : '' }}>MFI</option>
+                                <option value="Cooperative" {{ $restoreMfiForm && old('role') === 'Cooperative' ? 'selected' : '' }}>Cooperative</option>
                                 <option value="Provincial Distributor">Provincial Distributor</option>
                                 <option value="Area Distributor">Area Distributor</option>
                                 <option value="Mega Dealer">Mega Dealer</option>
@@ -468,11 +469,11 @@
                             <div class="sedp-panel">
                                 <div class="row mb-3">
                                     <div class="col-md-6">
-                                        <label class="form-label" for="mfi_type">MFI Type&nbsp;<span class="text-danger">*</span></label>
-                                        <select class="form-control select2" id="mfi_type" name="mfi_type" data-placeholder="Select MFI type" disabled>
-                                            <option value="">Select MFI Type</option>
+                                        <label class="form-label" for="mfi_type"><span id="organizationTypeLabel">MFI / Cooperative</span>&nbsp;<span class="text-danger">*</span></label>
+                                        <select class="form-control select2" id="mfi_type" name="mfi_type" data-placeholder="Select MFI or cooperative" disabled>
+                                            <option value="">Select MFI or cooperative</option>
                                             @foreach($mfiTypes ?? ['SEDP', 'ASHI'] as $mfiType)
-                                                <option value="{{ $mfiType }}" {{ $restoreMfiForm && old('mfi_type') === $mfiType ? 'selected' : '' }}>{{ $mfiType }}</option>
+                                                <option value="{{ $mfiType }}" data-cooperative="{{ collect($cooperativeTypes ?? [])->contains($mfiType) ? '1' : '0' }}" {{ $restoreMfiForm && old('mfi_type') === $mfiType ? 'selected' : '' }}>{{ $mfiType }}</option>
                                             @endforeach
                                         </select>
                                     </div>
@@ -480,9 +481,9 @@
                                 <div class="sedp-panel-header">
                                     <div>
                                         <div class="sedp-panel-title">
-                                            <i class="bi bi-diagram-3 me-1"></i> MFI Coverage
+                                            <i class="bi bi-diagram-3 me-1"></i> <span id="organizationCoverageLabel">MFI Coverage</span>
                                         </div>
-                                        <small>Assign one or more centers this MFI account can manage.</small>
+                                        <small>Assign one or more centers this account can manage.</small>
                                     </div>
                                     <span class="sedp-center-count" id="sedpCenterCount">0 centers selected</span>
                                 </div>
@@ -1545,6 +1546,8 @@
                 return { value: option.value, label: option.text, mfi: option.dataset.mfi || '' };
             })
             : [];
+        const allOrganizationOptions = mfiTypeSelect ? Array.from(mfiTypeSelect.options).filter(option => option.value).map(option => ({value: option.value, label: option.text, cooperative: option.dataset.cooperative === '1'})) : [];
+        let organizationOptionsRole = null;
 
         function ensureSelect2Loaded() {
             if (window.jQuery && $.fn && $.fn.select2) {
@@ -1641,6 +1644,18 @@
 
         function updateMfiCenters() {
             if (!sedpCenterSelect) return;
+            const role = roleSelect ? roleSelect.value : '';
+            if (mfiTypeSelect && organizationOptionsRole !== role) {
+                const previous = mfiTypeSelect.value, isCooperative = role === 'Cooperative';
+                mfiTypeSelect.textContent = '';
+                mfiTypeSelect.add(new Option(isCooperative ? 'Select cooperative' : 'Select MFI or cooperative', ''));
+                allOrganizationOptions.filter(option => !isCooperative || option.cooperative).forEach(option => mfiTypeSelect.add(new Option(option.label, option.value)));
+                mfiTypeSelect.value = Array.from(mfiTypeSelect.options).some(option => option.value === previous) ? previous : '';
+                $('#organizationTypeLabel').text(isCooperative ? 'Cooperative' : 'MFI / Cooperative');
+                $('#organizationCoverageLabel').text(isCooperative ? 'Cooperative Coverage' : 'MFI Coverage');
+                $(mfiTypeSelect).trigger('change.select2');
+                organizationOptionsRole = role;
+            }
 
             const selectedMfiType = mfiTypeSelect ? mfiTypeSelect.value : '';
             const selectedValues = selectedSedpCenters();
@@ -1709,7 +1724,7 @@
         }
 
         function validateSedpCenters(shouldOpen) {
-            const isSedp = roleSelect && roleSelect.value === 'MFI';
+            const isSedp = roleSelect && ['MFI', 'Cooperative'].includes(roleSelect.value);
             const isInvalid = isSedp && selectedSedpCenters().length === 0;
 
             setSedpCenterInvalid(isInvalid);
@@ -1989,7 +2004,7 @@
 
             if (!contactInput || !facebookInput) return;
 
-            if (roleSelect && ['Admin', 'MFI'].includes(roleSelect.value)) {
+            if (roleSelect && ['Admin', 'MFI', 'Cooperative'].includes(roleSelect.value)) {
                 setDuplicateValidation(false);
             }
 
@@ -2058,7 +2073,7 @@
             const last_name = lastNameInput.value.trim();
             const mothers_name = mothersNameInput.value.trim();
 
-            if (['Admin', 'MFI'].includes(roleSelect.value) || !first_name || !last_name || !mothers_name) {
+            if (['Admin', 'MFI', 'Cooperative'].includes(roleSelect.value) || !first_name || !last_name || !mothers_name) {
                 setDuplicateValidation(false);
                 return;
             }
@@ -2083,7 +2098,7 @@
             .then(response => response.json())
             .then(data => {
                 // Ignore an old partner lookup after the role or name has changed.
-                if (['Admin', 'MFI'].includes(roleSelect.value)
+                if (['Admin', 'MFI', 'Cooperative'].includes(roleSelect.value)
                     || firstNameInput.value.trim() !== first_name
                     || lastNameInput.value.trim() !== last_name
                     || mothersNameInput.value.trim() !== mothers_name) return;
@@ -2208,7 +2223,7 @@
 
                 syncDeliveryAddress();
 
-                if (roleSelect && ['MFI', 'Provincial Distributor', 'Area Distributor'].includes(roleSelect.value)) {
+                if (roleSelect && ['MFI', 'Cooperative', 'Provincial Distributor', 'Area Distributor'].includes(roleSelect.value)) {
                     event.preventDefault();
                     submitNewUser();
                     return;
@@ -2325,7 +2340,7 @@
 
         toggleContactRequired();
 
-        if (roleSelect && roleSelect.value === 'MFI') {
+        if (roleSelect && ['MFI', 'Cooperative'].includes(roleSelect.value)) {
             updateMfiCenters();
         }
 
@@ -3085,7 +3100,7 @@
 
         $('#new_users').on('shown.bs.modal', function () {
             initModalSelect2(this);
-            if (roleSelect && roleSelect.value === 'MFI') {
+            if (roleSelect && ['MFI', 'Cooperative'].includes(roleSelect.value)) {
                 ensureSedpCenterSelect2();
             }
             loadRegions();
