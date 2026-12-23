@@ -1693,6 +1693,7 @@
                     return $legacyField ? $sedpCanAccess($legacyField) : true;
                 };
                 $canAccessDashboard = $canAccessModule('dashboard', 'overview');
+                $canAccessAuditTrail = \App\Services\AuditTrail::canView($sidebarUser);
                 $canAccessTransactions = $canAccessModule('transactions', 'sales', 'can_access_transactions');
                 $canAccessDistributors = $canAccessModule('distributors', 'records', 'can_access_distributors') || $canAccessModule('distributors', 'provincial', 'can_access_distributors');
                 $canAccessDealers = $canAccessModule('dealers', 'records', 'can_access_dealers') || $canAccessModule('dealers', 'mega', 'can_access_dealers');
@@ -2458,6 +2459,14 @@
                             </ul>
                         </div>
                     </div> --}}
+                @endif
+                @if($canAccessAuditTrail)
+                <div class="nav-item">
+                    <a href="{{ route('audit-trail.index') }}" class="nav-link {{ Route::currentRouteName() === 'audit-trail.index' ? 'active' : '' }}">
+                        <div class="nav-icon"><i class="ti ti-history"></i></div>
+                        <span class="nav-text">Audit Trail</span>
+                    </a>
+                </div>
                 @endif
                 @endif
             </div>

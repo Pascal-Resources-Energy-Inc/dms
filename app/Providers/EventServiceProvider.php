@@ -15,6 +15,9 @@ class EventServiceProvider extends ServiceProvider
      * @var array
      */
     protected $listen = [
+        \Illuminate\Auth\Events\Login::class => [\App\Listeners\RecordAuthenticationActivity::class],
+        \Illuminate\Auth\Events\Failed::class => [\App\Listeners\RecordAuthenticationActivity::class],
+        \Illuminate\Auth\Events\Logout::class => [\App\Listeners\RecordAuthenticationActivity::class],
         Registered::class => [
             SendEmailVerificationNotification::class,
         ],

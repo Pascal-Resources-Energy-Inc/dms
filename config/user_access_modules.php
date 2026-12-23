@@ -11,6 +11,7 @@ return [
         $row('dashboard.overview', 'Dashboard', 'Overview, alerts, and performance summary', ['view' => ['home', 'ad-dashboard']], null),
     ]],
     'users' => ['label' => 'Administration', 'icon' => 'fa-users-cog', 'modules' => [
+        $row('users.audit_trail', 'Audit Trail', 'Administrator access to login, module activity, and record-change history', ['view' => ['audit-trail.index', 'audit-trail.data', 'audit-trail.show']]),
         $row('users.accounts', 'Users', 'Account list and access control', ['view' => ['users', 'users.data', 'users.show'], 'add' => [], 'edit' => ['users.update', 'users.access.update'], 'delete' => []]),
     ]],
     'partners' => ['label' => 'Partners', 'icon' => 'fa-handshake', 'modules' => [

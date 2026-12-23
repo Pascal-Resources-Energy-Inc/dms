@@ -45,6 +45,7 @@ class LoginController extends Controller
 
     public function login(Request $request)
     {
+        $request->attributes->set('audit_login_pending', true);
         $request->validate([
             'email' => 'required',
             'password' => 'required',
@@ -58,12 +59,14 @@ class LoginController extends Controller
 
         // role check
         if (!$this->validateSelectedRole($request, $user)) {
+            app(\App\Services\AuditTrail::class)->record('login_failed', $user, $request, $request->expectsJson() ? 422 : 302, 'Workspace does not match account role');
             Auth::logout();
             return $this->errorResponse($request, 'Invalid role selected.');
         }
 
         // inactive check
         if ($this->isUserInactive($user)) {
+            app(\App\Services\AuditTrail::class)->record('login_failed', $user, $request, $request->expectsJson() ? 422 : 302, 'Account is inactive or distributor assignment is unavailable');
             Auth::logout();
             return $this->errorResponse($request, 'Your account is inactive.');
         }
@@ -115,6 +118,8 @@ class LoginController extends Controller
 
     protected function successResponse(Request $request, $user)
     {
+        $request->session()->regenerate();
+        app(\App\Services\AuditTrail::class)->record('login', $user, $request, $request->expectsJson() ? 200 : 302);
         $redirect = $this->redirectByRole($user);
 
         if ($request->expectsJson()) {

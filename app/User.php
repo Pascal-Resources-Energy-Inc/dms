@@ -28,6 +28,8 @@ class User extends Authenticatable implements Auditable
         'password', 'remember_token',
     ];
 
+    protected $auditExclude = ['password', 'remember_token'];
+
     protected $casts = [
         'is_distributor_personnel' => 'boolean',
         'email_verified_at' => 'datetime',

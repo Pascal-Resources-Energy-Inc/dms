@@ -30,6 +30,10 @@ Route::group(['middleware' => ['auth', 'module.access']], function () {
 
 Route::view('/access-unavailable', 'users.no-access')->name('access.unavailable');
 
+Route::get('/audit-trail', 'AuditTrailController@index')->name('audit-trail.index');
+Route::get('/audit-trail/data', 'AuditTrailController@data')->name('audit-trail.data');
+Route::get('/audit-trail/{id}', 'AuditTrailController@show')->where('id', '[0-9]+')->name('audit-trail.show');
+
 Route::get('/bmc', 'BmcController@index')->name('bmc.index');
 Route::get('/bmc/create', 'BmcController@create')->name('bmc.create');
 Route::post('/bmc', 'BmcController@store')->name('bmc.store');
